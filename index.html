@@ -168,6 +168,138 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
 @keyframes textPulse{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:700px){main{padding-left:28px;padding-right:28px}.messages{padding-top:38px}.msg{font-size:15.5px}}
+
+/* ================= NOVA 2.0 — REDISEÑO VISUAL ================= */
+:root{
+  --bg:#070711;--panel:#10101d;--panel2:#171528;--border:#302744;
+  --purple:#a77bff;--text:#f7f3ff;--muted:#a49bb9;
+  --nova-glow:rgba(151,101,255,.24);
+}
+html{background:var(--bg);color-scheme:dark}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(105,62,179,.24),transparent 48%),
+    radial-gradient(ellipse at 100% 80%,rgba(69,44,126,.13),transparent 38%),
+    var(--bg);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:.005em;
+}
+body:before,body:after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+}
+body:before{
+  opacity:.32;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%,#fff 98%,transparent),
+    radial-gradient(1px 1px at 76% 22%,#d9c5ff 98%,transparent),
+    radial-gradient(1.5px 1.5px at 88% 72%,#fff 98%,transparent),
+    radial-gradient(1px 1px at 28% 82%,#c9a8ff 98%,transparent),
+    radial-gradient(1px 1px at 54% 48%,#fff 98%,transparent);
+  background-size:260px 240px,330px 290px,400px 350px,290px 310px,360px 270px;
+}
+body:after{
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.24) 100%);
+}
+.app{z-index:1}
+header{
+  position:relative;height:66px;min-height:66px;padding:0 max(18px,calc((100vw - 1120px)/2));
+  background:rgba(9,8,19,.78);border-bottom:1px solid rgba(190,157,255,.12);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+}
+.logo{font-size:18px;letter-spacing:2.8px;background:linear-gradient(100deg,#fff 8%,#d6c0ff 52%,#9865ff);-webkit-background-clip:text}
+.icon-btn{border:1px solid transparent;transition:background .2s,border-color .2s,transform .2s}
+.icon-btn:hover{background:#ffffff0c;border-color:#b997ff24}
+.icon-btn:active{transform:scale(.94)}
+.credits{background:linear-gradient(120deg,#9c69ff20,#6f4bd018);border-color:#b18aff38;color:#dbcaff;padding:8px 12px}
+.sidebar{
+  background:linear-gradient(165deg,rgba(23,19,39,.98),rgba(10,10,20,.99));
+  border-right:1px solid rgba(184,146,255,.18);box-shadow:20px 0 70px #0008;
+  padding-top:max(20px,env(safe-area-inset-top));
+}
+.side-title{letter-spacing:2px;background:linear-gradient(90deg,#fff,#b99aff);-webkit-background-clip:text;color:transparent}
+.side-button{background:#ffffff06;border-color:#ffffff12;transition:.2s}
+.side-button:hover,.history-open:hover{background:#9865ff18;border-color:#9865ff55}
+main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding-right:clamp(14px,3vw,30px)}
+.messages{scrollbar-width:thin;scrollbar-color:#59427c transparent;padding-top:clamp(24px,6vh,64px)}
+.welcome{position:relative;max-width:560px;padding:30px 18px;isolation:isolate}
+.welcome:before{
+  content:"";position:absolute;z-index:-1;width:min(76vw,410px);aspect-ratio:1;left:50%;top:43%;
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(126,75,219,.18),rgba(79,48,138,.07) 43%,transparent 70%);
+  filter:blur(12px);animation:nebulaDrift 8s ease-in-out infinite alternate;
+}
+.welcome-orb{
+  position:relative;width:116px;height:116px;margin:0 auto 30px;border-radius:50%;
+  background:
+    radial-gradient(circle at 36% 30%,#fff 0 2%,#e7d4ff 7%,#b18aff 19%,#7040c5 38%,#24143f 64%,#0c0a18 75%);
+  box-shadow:0 0 22px #c19affaa,0 0 58px #8a50e877,0 0 115px #6939b944,inset -12px -15px 25px #080611;
+  animation:breathe 4.2s ease-in-out infinite;
+}
+.welcome-orb:before,.welcome-orb:after{
+  content:"";position:absolute;inset:-13px;border:1px solid #c6a5ff88;border-radius:50%;
+  transform:rotate(-24deg) scaleY(.43);box-shadow:0 0 14px #9865ff33;
+  animation:orbit 13s linear infinite;
+}
+.welcome-orb:after{inset:-20px;border-color:#8c68e866;transform:rotate(58deg) scaleY(.55);animation-duration:19s;animation-direction:reverse}
+.welcome h1{font-size:clamp(29px,6vw,40px);letter-spacing:-1.3px;margin-bottom:12px;background:linear-gradient(100deg,#fff,#e4d5ff 60%,#b28aff);-webkit-background-clip:text;color:transparent}
+.welcome p{font-size:15px;color:#aaa1be;line-height:1.8}
+.msg{line-height:1.75}
+.msg.user{background:linear-gradient(135deg,#30264a,#211c34);border:1px solid #b18aff24;border-radius:20px 20px 6px 20px;box-shadow:0 7px 24px #0002}
+.msg.bot{color:#f2edfc}
+.thinking{gap:15px}
+.galaxy{filter:drop-shadow(0 0 12px #a77bff99)}
+.thinking-text{color:#c9b4f4}
+.composer-wrap{
+  padding:12px 0 max(16px,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,rgba(7,7,17,.96) 22%);
+}
+.composer{
+  gap:10px;padding:10px 12px;background:rgba(23,20,37,.88);
+  border:1px solid rgba(190,157,255,.2);border-radius:25px;
+  box-shadow:0 12px 42px #0006,0 0 0 1px #ffffff05 inset;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  transition:border-color .2s,box-shadow .2s;
+}
+.composer:focus-within{border-color:#a77bff88;box-shadow:0 0 0 3px #9865ff16,0 12px 42px #0006}
+.plus-btn{background:#ffffff0b;border:1px solid #ffffff12;border-radius:14px;transition:.2s}
+.plus-btn:hover{background:#9865ff22}
+#prompt{font-size:15px;color:#f8f4ff;padding:10px 2px}
+#prompt::placeholder{color:#9188a6}
+.send-btn{border-radius:14px;background:linear-gradient(145deg,#bd9aff,#7946d5);box-shadow:0 4px 18px #8d54ed55;transition:transform .2s,filter .2s}
+.send-btn:not(:disabled):hover{filter:brightness(1.12);transform:translateY(-1px)}
+.disclaimer{color:#777087;font-size:10px;letter-spacing:.02em}
+.attach-menu{background:rgba(29,25,46,.98);border-color:#594477;box-shadow:0 18px 45px #000b;backdrop-filter:blur(16px)}
+.attach-option:hover{background:#9865ff20}
+.auth-overlay{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.auth-card{background:linear-gradient(150deg,#1a1730,#10101c);border-color:#59447766;box-shadow:0 24px 90px #000c}
+.auth-input{background:#0b0a15;border-color:#ffffff1c}
+.toast{background:#211b34;border-color:#795aa8;box-shadow:0 12px 35px #0008}
+.image-card,.gen-card{border-color:#ffffff20;box-shadow:0 10px 30px #0003}
+.code-block{box-shadow:0 8px 24px #0002}
+@keyframes nebulaDrift{from{opacity:.65;transform:translate(-50%,-48%) scale(.92)}to{opacity:1;transform:translate(-50%,-52%) scale(1.08)}}
+@media(max-width:600px){
+  header{height:59px;min-height:59px;padding:0 12px}
+  .header-left,.header-right{gap:7px}
+  .logo{font-size:16px;letter-spacing:2px}
+  .icon-btn{width:37px;height:37px}
+  .credits{font-size:11px;padding:7px 9px}
+  main{padding-left:13px;padding-right:13px}
+  .messages{padding-top:22px;padding-bottom:16px;gap:19px}
+  .welcome{padding:16px 10px}
+  .welcome-orb{width:96px;height:96px;margin-bottom:25px}
+  .welcome h1{font-size:29px}
+  .welcome p{font-size:14px}
+  .msg{max-width:94%;font-size:14.5px}
+  .composer-wrap{padding-top:9px}
+  .composer{padding:8px;gap:7px;border-radius:21px}
+  .plus-btn,.send-btn{width:38px;height:38px}
+  #prompt{font-size:16px;max-height:116px}
+  .disclaimer{font-size:9px;margin-top:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 </head>
 
