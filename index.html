@@ -153,6 +153,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
 /* IMÁGENES GENERADAS */
 .gen-card{align-self:flex-start;flex:none;width:min(100%,420px);border:1px solid var(--border);border-radius:18px;overflow:hidden;background:#151525;animation:fadeIn .3s ease}
 .gen-card img{display:block;width:100%;height:auto}
+.gen-card.user-photo{align-self:flex-end;width:min(75%,280px)}
 .gen-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;font-size:12px;color:#c9c1dd}
 .gen-footer span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gen-footer a{color:#bfa0ff;flex:none}
@@ -228,8 +229,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
 </main>
 </div>
 
-<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
-<input type="file" id="photoInput" accept="image/*" hidden>
+<input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+<input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" hidden>
 <input type="file" id="fileInput" hidden>
 <div class="toast" id="toast"></div>
 
@@ -522,7 +523,14 @@ async function loadConversation(id){
   releaseImages();
   messages.innerHTML="";
   conversation=(data||[]).map(item=>{
-    const image=item.role==="assistant"?item.content.match(IMAGE_MARK):null;
+    const image=item.content.match(IMAGE_MARK);
+    if(image&&item.role==="user"){
+      const card=createPhotoCard();
+      messages.appendChild(card);
+      loadStoredImage(card,image[1],image[2],true);
+      if(image[2])addMessage(image[2],"user");
+      return {role:item.role,content:photoNote(image[2])};
+    }
     if(image){
       const card=createImageCard();
       messages.appendChild(card);
@@ -901,17 +909,18 @@ async function uploadImage(dataUrl){
 }
 
 /* Recupera una imagen guardada al abrir una conversación */
-async function loadStoredImage(card,path,prompt){
+async function loadStoredImage(card,path,prompt,isPhoto){
   showImageStatus(card,"Cargando imagen...");
   try{
     const {data,error}=await supabaseClient.storage.from(IMAGE_BUCKET).download(path);
     if(error)throw error;
-    showGeneratedImage(card,URL.createObjectURL(data),prompt);
+    if(isPhoto)showUserPhoto(card,URL.createObjectURL(data));
+    else showGeneratedImage(card,URL.createObjectURL(data),prompt);
   }catch(error){
     console.error("No se pudo cargar la imagen:",error);
     card.replaceChildren(createEl("div","No se pudo cargar la imagen: "+prompt,"gen-footer"));
     const retry=createEl("button","Reintentar","auth-link");
-    retry.onclick=()=>loadStoredImage(card,path,prompt);
+    retry.onclick=()=>loadStoredImage(card,path,prompt,isPhoto);
     card.appendChild(retry);
   }
 }
@@ -983,14 +992,130 @@ async function generateImage(prompt){
   }
 }
 
+/* ANÁLISIS DE IMÁGENES ADJUNTAS */
+const IMAGE_TYPES=["image/jpeg","image/png","image/webp"];
+
+/* Reduce la foto y la convierte a JPEG en base64 para /api/vision */
+function fileToDataUrl(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    const fail=()=>{URL.revokeObjectURL(url);reject(new Error("no se pudo leer el archivo. Prueba con otra foto."))};
+    img.onerror=fail;
+    img.onload=()=>{
+      try{
+        const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const context=canvas.getContext("2d");
+        context.fillStyle="#fff";
+        context.fillRect(0,0,canvas.width,canvas.height);
+        context.drawImage(img,0,0,canvas.width,canvas.height);
+        const dataUrl=canvas.toDataURL("image/jpeg",0.85);
+        URL.revokeObjectURL(url);
+        resolve(dataUrl);
+      }catch(error){fail()}
+    };
+    img.src=url;
+  });
+}
+
+function showUserPhoto(card,src){
+  const img=createEl("img");
+  img.alt="Imagen adjunta";
+  img.onload=scrollToBottom;
+  img.src=src;
+  card.replaceChildren(img);
+}
+
+function createPhotoCard(){
+  return createEl("div",undefined,"gen-card user-photo");
+}
+
+/* Texto que recibe /api/chat en lugar de la foto */
+function photoNote(question){
+  return "[Imagen adjunta] "+(question||"Describe esta imagen.");
+}
+
+async function analyzeImage(file,question){
+  sending=true;sendButton.disabled=true;
+  const welcome=document.getElementById("welcome");if(welcome)welcome.remove();
+
+  const card=createPhotoCard();
+  showImageStatus(card,"Preparando la imagen...");
+  messages.appendChild(card);
+  const bubble=question?addMessage(question,"user"):null;
+  clearAttachment();
+  promptInput.value="";resizeInput(promptInput);
+  scrollToBottom();
+
+  let status,timer;
+  const controller=new AbortController();
+
+  try{
+    const image=await fileToDataUrl(file);
+    showUserPhoto(card,image);
+
+    status=thinkingAnimation();
+    status.querySelector(".thinking-text").textContent="NOVA está analizando la imagen...";
+
+    timer=setTimeout(()=>controller.abort(),90000);
+    const response=await fetch("/api/vision",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({image,prompt:question}),
+      signal:controller.signal
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||typeof data.reply!=="string"||!data.reply){
+      throw new Error(typeof data.error==="string"?data.error:"el servidor respondió con el código "+response.status+".");
+    }
+
+    status.remove();
+    conversation.push({role:"user",content:photoNote(question)},{role:"assistant",content:data.reply});
+    addMessage(data.reply,"bot");
+    spend();
+
+    if(currentUser){
+      try{
+        await createConversation(question||"Foto adjunta");
+        if(currentConversationId){
+          let saved=photoNote(question);
+          try{
+            saved="[[nova-image:"+await uploadImage(image)+"]]\n"+question;
+          }catch(error){
+            console.error("No se pudo guardar la foto:",error);
+            showToast("La foto se analizó, pero no se pudo guardar en el historial.");
+          }
+          await saveMessage("user",saved);
+          await saveMessage("assistant",data.reply);
+        }
+      }catch(error){console.error("Historial de la foto:",error)}
+    }
+  }catch(error){
+    if(status)status.remove();
+    card.remove();
+    if(bubble)bubble.remove();
+    const reason=error.name==="AbortError"?"el análisis tardó demasiado.":
+      error instanceof TypeError?"no hay conexión con el servidor.":error.message;
+    addMessage("No pude analizar la imagen: "+reason,"bot error");
+    /* Devuelve la foto y la pregunta para poder reintentar */
+    if(!selectedFile)handleFile(file);
+    if(!promptInput.value){promptInput.value=question;resizeInput(promptInput)}
+    console.error(error);
+  }finally{
+    clearTimeout(timer);
+    sending=false;sendButton.disabled=false;
+  }
+}
+
 /* ENVIAR MENSAJE */
 async function send(){
   const text=promptInput.value.trim();
-  if(!text||sending)return;
-  if(selectedFile){
-    showToast("El análisis de archivos aún no está conectado. Quita el adjunto para enviar.");
-    return;
-  }
+  if(sending)return;
+  if(selectedFile)return analyzeImage(selectedFile,text);
+  if(!text)return;
   if(isImageRequest(text))return generateImage(text);
 
   sending=true;sendButton.disabled=true;
@@ -1051,15 +1176,17 @@ function clearAttachment(){
 }
 function handleFile(file){
   if(!file)return;
+  if(!IMAGE_TYPES.includes(file.type)){
+    showToast("Solo se pueden analizar imágenes JPEG, PNG o WEBP.");
+    return;
+  }
   clearAttachment();
   selectedFile=file;
   const preview=document.getElementById("attachmentPreview");
-  if(file.type.startsWith("image/")){
-    const img=createEl("img",undefined,"attachment-thumb");
-    img.alt="Vista previa";
-    img.src=URL.createObjectURL(file);
-    preview.appendChild(img);
-  }
+  const img=createEl("img",undefined,"attachment-thumb");
+  img.alt="Vista previa";
+  img.src=URL.createObjectURL(file);
+  preview.appendChild(img);
   preview.appendChild(createEl("span",file.name));
   const remove=createEl("button","Quitar","auth-link");
   remove.type="button";
