@@ -144,12 +144,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
 .credits{display:flex;align-items:center;gap:5px}
 .side-button,.attach-option{display:flex;align-items:center;gap:11px}
 .side-button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plus-btn,.image-btn,.send-btn{display:grid;place-items:center;flex:none;padding:0}
-.image-btn{width:39px;height:39px;border:0;border-radius:13px;background:#25243a;color:#e8dfff}
-.image-btn:active{background:#343052}
-.image-btn:disabled{opacity:.45;cursor:not-allowed}
+.plus-btn,.send-btn{display:grid;place-items:center;flex:none;padding:0}
 .auth-close{display:grid;place-items:center}
 .attachment-preview.show{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}
+
+.attachment-thumb{width:56px;height:56px;flex:none;object-fit:cover;border-radius:12px;border:1px solid var(--border)}
 
 /* IMÁGENES GENERADAS */
 .gen-card{align-self:flex-start;flex:none;width:min(100%,420px);border:1px solid var(--border);border-radius:18px;overflow:hidden;background:#151525;animation:fadeIn .3s ease}
@@ -221,7 +220,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
           <button class="attach-option" onclick="chooseFile('files')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span>Archivos</span></button>
         </div>
       </div>
-      <button class="image-btn" id="imageButton" type="button" onclick="generateImage()" aria-label="Crear imagen" title="Crear imagen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5"/><path d="M3 17l5-5 7 8"/><path d="M18 2l1.1 2.9L22 6l-2.9 1.1L18 10l-1.1-2.9L14 6l2.900-1.100z"/></svg></button>
       <textarea id="prompt" rows="1" placeholder="Mensaje..." oninput="resizeInput(this)" onkeydown="handleEnter(event)"></textarea>
       <button class="send-btn" id="sendButton" onclick="send()" aria-label="Enviar mensaje"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
     </div>
@@ -267,7 +265,6 @@ let recoveryMode = false;
 const messages = document.getElementById("messages");
 const promptInput = document.getElementById("prompt");
 const sendButton = document.getElementById("sendButton");
-const imageButton = document.getElementById("imageButton");
 
 function toggleMenu(){
   document.getElementById("sidebar").classList.toggle("open");
@@ -522,14 +519,25 @@ async function loadConversation(id){
   if(error){showToast("No se pudo abrir esta conversación.");return}
 
   currentConversationId=id;
-  conversation=(data||[]).map(item=>({role:item.role,content:item.content}));
+  releaseImages();
   messages.innerHTML="";
-  conversation.forEach(item=>addMessage(item.content,item.role==="user"?"user":"bot"));
+  conversation=(data||[]).map(item=>{
+    const image=item.role==="assistant"?item.content.match(IMAGE_MARK):null;
+    if(image){
+      const card=createImageCard();
+      messages.appendChild(card);
+      loadStoredImage(card,image[1],image[2]);
+      return {role:item.role,content:imageNote(image[2])};
+    }
+    addMessage(item.content,item.role==="user"?"user":"bot");
+    return {role:item.role,content:item.content};
+  });
   if(!conversation.length) showWelcome();
   closeMenu();
   await loadHistory();
 }
 function showWelcome(){
+  releaseImages();
   messages.innerHTML=`
     <div class="welcome" id="welcome">
       <div class="welcome-orb"></div>
@@ -581,9 +589,7 @@ function newChat(){
   if(sending)return;
   conversation=[];
   currentConversationId=null;
-  selectedFile=null;
-  document.getElementById("attachmentPreview").classList.remove("show");
-  document.getElementById("attachmentPreview").textContent="";
+  clearAttachment();
   showWelcome();
   promptInput.value="";
   resizeInput(promptInput);
@@ -837,7 +843,36 @@ function spend(){
 }
 
 /* GENERACIÓN DE IMÁGENES */
+const IMAGE_BUCKET="chat-images";
+const IMAGE_MARK=/^\[\[nova-image:([\w-]+\/[\w-]+\/[\w-]+\.(?:jpg|png|webp))\]\]\n([\s\S]*)$/;
+
+/* Reconoce pedidos como "crea una foto de..." sin capturar preguntas normales */
+function isImageRequest(text){
+  const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/^[\s¡!¿?,.]+/,"")
+    .replace(/^(?:(?:hola|oye|nova|por favor|porfa|ahora)[\s,.:!]+)+/,"")
+    .replace(/^(?:(?:puedes|podrias|quiero que|necesito que|quisiera que)\s+)?(?:me\s+)?/,"");
+
+  if(/\b(codigo|ascii|mermaid|html|css|svg|python|javascript|docker|iso|tabla|diagrama)\b/.test(t))return false;
+
+  if(/^(?:dibuja(?:r|me|s)?|ilustra(?:r|me|s)?)\s+(?:me\s+)?(?:un|una|unos|unas|a|al|el|la)\s/.test(t))return true;
+
+  return /^(?:crea(?:r|me|s)?|genera(?:r|me|s)?|crees|generes|disenes|dibujes|haz(?:me)?|hacer(?:me)?|hagas|disena(?:r|me|s)?|dibuja(?:r|me|s)?)\s+(?:(?:un|una|unos|unas|otro|otra|el|la|\d+)\s+)?(?:(?:nuev[oa]|bonit[oa]|lind[oa]|bella|bello)\s+)?(?:foto(?:grafia)?s?|imagen(?:es)?|dibujos?|ilustracion(?:es)?|fondos? de pantalla|wallpapers?|retratos?|avatar(?:es)?|logo(?:tipo)?s?|poster(?:s|es)?|carteles|cartel)\b/.test(t);
+}
+
 function scrollToBottom(){messages.scrollTop=messages.scrollHeight}
+
+function createImageCard(){
+  return createEl("div",undefined,"gen-card");
+}
+
+function showImageStatus(card,text){
+  const loading=createEl("div",undefined,"gen-loading");
+  loading.setAttribute("role","status");
+  loading.appendChild(createEl("div",undefined,"welcome-orb"));
+  loading.appendChild(createEl("span",text,"thinking-text"));
+  card.replaceChildren(loading);
+}
 
 function showGeneratedImage(card,src,prompt){
   const img=createEl("img");
@@ -855,32 +890,60 @@ function showGeneratedImage(card,src,prompt){
   card.replaceChildren(img,footer);
 }
 
-async function generateImage(){
-  const prompt=promptInput.value.trim();
-  if(sending)return;
-  if(!prompt){
-    showToast("Escribe primero la descripción de la imagen.");
-    promptInput.focus();
-    return;
-  }
+/* Sube la imagen a Storage y devuelve su ruta */
+async function uploadImage(dataUrl){
+  const blob=await (await fetch(dataUrl)).blob();
+  const extension=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
+  const path=currentUser.id+"/"+currentConversationId+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+extension;
+  const {error}=await supabaseClient.storage.from(IMAGE_BUCKET).upload(path,blob,{contentType:blob.type});
+  if(error)throw error;
+  return path;
+}
 
-  sending=true;sendButton.disabled=true;imageButton.disabled=true;
+/* Recupera una imagen guardada al abrir una conversación */
+async function loadStoredImage(card,path,prompt){
+  showImageStatus(card,"Cargando imagen...");
+  try{
+    const {data,error}=await supabaseClient.storage.from(IMAGE_BUCKET).download(path);
+    if(error)throw error;
+    showGeneratedImage(card,URL.createObjectURL(data),prompt);
+  }catch(error){
+    console.error("No se pudo cargar la imagen:",error);
+    card.replaceChildren(createEl("div","No se pudo cargar la imagen: "+prompt,"gen-footer"));
+    const retry=createEl("button","Reintentar","auth-link");
+    retry.onclick=()=>loadStoredImage(card,path,prompt);
+    card.appendChild(retry);
+  }
+}
+
+function releaseImages(){
+  messages.querySelectorAll('.gen-card img[src^="blob:"]').forEach(img=>URL.revokeObjectURL(img.src));
+}
+
+function imageNote(prompt){
+  return "Generé una imagen con esta descripción: "+prompt;
+}
+
+async function generateImage(prompt){
+  sending=true;sendButton.disabled=true;
   const welcome=document.getElementById("welcome");if(welcome)welcome.remove();
   addMessage(prompt,"user");
   promptInput.value="";resizeInput(promptInput);
 
-  const card=createEl("div",undefined,"gen-card");
-  const loading=createEl("div",undefined,"gen-loading");
-  loading.setAttribute("role","status");
-  loading.appendChild(createEl("div",undefined,"welcome-orb"));
-  loading.appendChild(createEl("span","NOVA está creando tu imagen...","thinking-text"));
-  card.appendChild(loading);
+  const card=createImageCard();
+  showImageStatus(card,"NOVA está creando tu imagen...");
   messages.appendChild(card);scrollToBottom();
 
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),90000);
+  let timer;
 
   try{
+    if(currentUser){
+      await createConversation(prompt);
+      await saveMessage("user",prompt);
+    }
+
+    timer=setTimeout(()=>controller.abort(),90000);
     const response=await fetch("/api/generate-image",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
@@ -895,16 +958,17 @@ async function generateImage(){
 
     showGeneratedImage(card,data.image,prompt);
     spend();
+    conversation.push({role:"user",content:prompt},{role:"assistant",content:imageNote(prompt)});
 
-    /* En el historial se guarda el texto, no el archivo de la imagen */
-    const note="Generé una imagen con esta descripción: "+prompt;
-    conversation.push({role:"user",content:prompt},{role:"assistant",content:note});
-    if(currentUser){
+    if(currentUser&&currentConversationId){
+      let saved=imageNote(prompt);
       try{
-        await createConversation(prompt);
-        await saveMessage("user",prompt);
-        await saveMessage("assistant",note);
-      }catch(error){console.error("Historial de imagen:",error)}
+        saved="[[nova-image:"+await uploadImage(data.image)+"]]\n"+prompt;
+      }catch(error){
+        console.error("No se pudo guardar la imagen:",error);
+        showToast("La imagen se creó, pero no se pudo guardar en el historial.");
+      }
+      await saveMessage("assistant",saved);
     }
   }catch(error){
     card.remove();
@@ -915,7 +979,7 @@ async function generateImage(){
     console.error(error);
   }finally{
     clearTimeout(timer);
-    sending=false;sendButton.disabled=false;imageButton.disabled=false;
+    sending=false;sendButton.disabled=false;
   }
 }
 
@@ -924,11 +988,12 @@ async function send(){
   const text=promptInput.value.trim();
   if(!text||sending)return;
   if(selectedFile){
-    showToast("La conexión para enviar archivos estará disponible próximamente.");
+    showToast("El análisis de archivos aún no está conectado. Quita el adjunto para enviar.");
     return;
   }
+  if(isImageRequest(text))return generateImage(text);
 
-  sending=true;sendButton.disabled=true;imageButton.disabled=true;
+  sending=true;sendButton.disabled=true;
   const welcome=document.getElementById("welcome");if(welcome)welcome.remove();
   addMessage(text,"user");
   promptInput.value="";resizeInput(promptInput);
@@ -964,7 +1029,7 @@ async function send(){
     addMessage("No pude conectar con NOVA AI. Comprueba tu conexión e inténtalo de nuevo.","bot error");
     console.error(error);
   }finally{
-    sending=false;sendButton.disabled=false;imageButton.disabled=false;promptInput.focus();
+    sending=false;sendButton.disabled=false;promptInput.focus();
   }
 }
 
@@ -976,17 +1041,34 @@ function chooseFile(type){
   else if(type==="photos")document.getElementById("photoInput").click();
   else document.getElementById("fileInput").click();
 }
+function clearAttachment(){
+  const preview=document.getElementById("attachmentPreview");
+  const img=preview.querySelector("img");
+  if(img)URL.revokeObjectURL(img.src);
+  selectedFile=null;
+  preview.replaceChildren();
+  preview.classList.remove("show");
+}
 function handleFile(file){
   if(!file)return;
+  clearAttachment();
   selectedFile=file;
   const preview=document.getElementById("attachmentPreview");
-  preview.innerHTML='<svg class="ic ic-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg>';
-  preview.appendChild(createEl("span",file.name+" · Seleccionado"));
+  if(file.type.startsWith("image/")){
+    const img=createEl("img",undefined,"attachment-thumb");
+    img.alt="Vista previa";
+    img.src=URL.createObjectURL(file);
+    preview.appendChild(img);
+  }
+  preview.appendChild(createEl("span",file.name));
+  const remove=createEl("button","Quitar","auth-link");
+  remove.type="button";
+  remove.onclick=clearAttachment;
+  preview.appendChild(remove);
   preview.classList.add("show");
-  showToast("Archivo seleccionado. El envío a NOVA todavía no está conectado.");
 }
 ["cameraInput","photoInput","fileInput"].forEach(id=>{
-  document.getElementById(id).addEventListener("change",event=>handleFile(event.target.files[0]));
+  document.getElementById(id).addEventListener("change",event=>{handleFile(event.target.files[0]);event.target.value=""});
 });
 
 /* ARRANQUE */
