@@ -1,3 +1,30 @@
+
+function extractText(packet) {
+  if (typeof packet === "string") return packet;
+
+  if (!packet || typeof packet !== "object") return "";
+
+  if (typeof packet.response === "string") return packet.response;
+  if (typeof packet.token === "string") return packet.token;
+  if (typeof packet.text === "string") return packet.text;
+
+  const choice = packet.choices?.[0];
+
+  if (typeof choice?.delta?.content === "string") {
+    return choice.delta.content;
+  }
+
+  if (typeof choice?.message?.content === "string") {
+    return choice.message.content;
+  }
+
+  if (typeof packet.delta?.content === "string") {
+    return packet.delta.content;
+  }
+
+  return "";
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.IA) {
@@ -8,6 +35,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const body = await request.json();
+
     if (!Array.isArray(body.messages)) {
       return Response.json(
         { error: "No se recibieron mensajes válidos." },
@@ -29,35 +57,135 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const stream = await env.IA.run(
+    const upstream = await env.IA.run(
       "@cf/google/gemma-4-26b-a4b-it",
       {
         messages: [
           {
             role: "system",
-            content: "Eres Nova AI, una asistente inteligente, amable y útil. Responde en español cuando el usuario escriba en español."
+            content:
+              "Eres Nova AI, una asistente inteligente, amable y útil. Responde en español cuando el usuario escriba en español."
           },
           ...messages
         ],
-        chat_template_kwargs: { enable_thinking: false },
+        chat_template_kwargs: {
+          enable_thinking: false
+        },
         stream: true
       }
     );
 
-    if (!stream || typeof stream.getReader !== "function") {
-      throw new Error("El modelo no devolvió un flujo de texto.");
+    if (!upstream || typeof upstream.getReader !== "function") {
+      throw new Error("El modelo no devolvió un flujo válido.");
     }
 
-    return new Response(stream, {
+    const reader = upstream.getReader();
+    const encoder = new TextEncoder();
+
+    const { readable, writable } = new TransformStream();
+    const writer = writable.getWriter();
+
+    async function processLine(line) {
+      if (!line.startsWith("data:")) return;
+
+      const payload = line.slice(5).trim();
+
+      if (!payload) return;
+
+      if (payload === "[DONE]") return;
+
+      let packet;
+
+      try {
+        packet = JSON.parse(payload);
+      } catch {
+        await writer.write(
+          encoder.encode(
+            "data: " + JSON.stringify({ response: payload }) + "\n\n"
+          )
+        );
+        return;
+      }
+
+      if (packet.error) {
+        await writer.write(
+          encoder.encode(
+            "data: " + JSON.stringify({ error: String(packet.error) }) + "\n\n"
+          )
+        );
+        return;
+      }
+
+      const text = extractText(packet);
+
+      if (text) {
+        await writer.write(
+          encoder.encode(
+            "data: " + JSON.stringify({ response: text }) + "\n\n"
+          )
+        );
+      }
+    }
+
+    const pump = (async () => {
+      let buffer = "";
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+
+          if (done) break;
+
+          buffer += new TextDecoder().decode(value, { stream: true });
+
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            await processLine(line);
+          }
+        }
+
+        if (buffer.trim()) {
+          await processLine(buffer.trim());
+        }
+
+        await writer.write(encoder.encode("data: [DONE]\n\n"));
+        await writer.close();
+      } catch (error) {
+        console.error("NOVA stream error:", error);
+
+        try {
+          await writer.write(
+            encoder.encode(
+              "data: " +
+              JSON.stringify({
+                error: "La respuesta de NOVA se interrumpió."
+              }) +
+              "\n\n"
+            )
+          );
+
+          await writer.close();
+        } catch {}
+      }
+    })();
+
+    return new Response(readable, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         "X-Content-Type-Options": "nosniff"
       }
     });
+
   } catch (error) {
+    console.error("NOVA chat error:", error);
+
     return Response.json(
-      { error: "No pude conectar con Nova AI. Inténtalo de nuevo." },
+      {
+        error: "No pude conectar con NOVA AI. Inténtalo de nuevo."
+      },
       { status: 500 }
     );
   }
