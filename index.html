@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -238,6 +237,80 @@ main{
 
 .msg.error{color:#ffaaaa}
 
+/* GALERÍA DE IMÁGENES */
+
+.image-loading{
+  align-self:flex-start;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#bda4f4;
+  font-size:12px;
+  padding:4px 3px;
+  animation:fadeIn .25s ease;
+}
+
+.image-loading::before{
+  content:"";
+  width:13px;
+  height:13px;
+  border:2px solid #9865ff44;
+  border-top-color:#c6a5ff;
+  border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+
+.image-gallery{
+  width:100%;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  animation:fadeIn .3s ease;
+}
+
+.image-card{
+  min-width:0;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  background:#151525;
+  border:1px solid #ffffff16;
+  border-radius:13px;
+  text-decoration:none;
+  color:#e9e2ff;
+  transition:transform .2s ease,border-color .2s ease;
+}
+
+.image-card:active{
+  transform:scale(.98);
+  border-color:#9865ff88;
+}
+
+.image-card img{
+  display:block;
+  width:100%;
+  aspect-ratio:4/3;
+  object-fit:cover;
+  background:#202034;
+}
+
+.image-caption{
+  display:block;
+  padding:8px 9px;
+  font-size:11px;
+  line-height:1.35;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:#c9c1dd;
+}
+
+@media(min-width:600px){
+  .image-gallery{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+
 /* NÚCLEO GALÁCTICO */
 
 .thinking{
@@ -449,6 +522,10 @@ main{
   to{transform:rotate(360deg)}
 }
 
+@keyframes spin{
+  to{transform:rotate(360deg)}
+}
+
 @keyframes corePulse{
   0%,100%{transform:scale(.85);opacity:.85}
   50%{transform:scale(1.18);opacity:1}
@@ -649,6 +726,88 @@ function thinkingAnimation(){
   return div;
 }
 
+/* DETECTAR CUÁNDO HACEN FALTA IMÁGENES */
+
+function shouldSearchImages(text){
+  const visualWords = /\b(foto|fotos|imagen|imágenes|imagenes|fotografía|fotografías|muéstrame|muestrame|enséñame|ensename|mostrar|muéstrame cómo|muestrame como|ver|apariencia|aspecto|cómo se ve|como se ve|qué aspecto|que aspecto|paisaje|bandera|mapa|monumento|edificio|animal|animales|flor|flores|planeta|galaxia)\b/i;
+
+  const peopleWords = /\b(quién fue|quien fue|quién es|quien es)\b/i;
+  const listWords = /\b(top\s+\d+|mejores|famosos|famosas)\b/i;
+  const subjectWords = /\b(futbolistas|jugadores|cantantes|actores|actrices|deportistas|presidentes|pintores|científicos|cientificos|ciudades|países|paises|equipos)\b/i;
+
+  return visualWords.test(text) ||
+    peopleWords.test(text) ||
+    (listWords.test(text) && subjectWords.test(text));
+}
+
+/* BUSCAR Y MOSTRAR IMÁGENES DE SEARLO */
+
+async function searchAndShowImages(text){
+  const loading = document.createElement("div");
+  loading.className = "image-loading";
+  loading.textContent = "Buscando imágenes...";
+  messages.appendChild(loading);
+  messages.scrollTop = messages.scrollHeight;
+
+  try{
+    const response = await fetch(
+      "/api/images?q=" + encodeURIComponent(text)
+    );
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.error || "Error al buscar imágenes.");
+    }
+
+    loading.remove();
+
+    if(!Array.isArray(data.images) || !data.images.length){
+      return;
+    }
+
+    const gallery = document.createElement("div");
+    gallery.className = "image-gallery";
+
+    data.images.forEach(item=>{
+      if(!item.image) return;
+
+      const link = document.createElement("a");
+      link.className = "image-card";
+      link.href = item.source || item.fullImage || item.image;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+
+      const img = document.createElement("img");
+      img.src = item.image;
+      img.alt = item.title || "Imagen encontrada";
+      img.loading = "lazy";
+
+      img.onerror = ()=>{
+        link.remove();
+        if(!gallery.children.length) gallery.remove();
+      };
+
+      const caption = document.createElement("span");
+      caption.className = "image-caption";
+      caption.textContent = item.title || "Ver imagen";
+
+      link.appendChild(img);
+      link.appendChild(caption);
+      gallery.appendChild(link);
+    });
+
+    if(gallery.children.length){
+      messages.appendChild(gallery);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+  }catch(error){
+    loading.remove();
+    console.log("Búsqueda de imágenes:",error);
+  }
+}
+
 function spend(){
   if(credits > 0) credits--;
   document.getElementById("creditCount").textContent = credits;
@@ -698,12 +857,20 @@ async function send(){
     addMessage(data.reply,"bot");
     spend();
 
+    /* SOLO BUSCA IMÁGENES CUANDO EL MENSAJE LAS NECESITA */
+
+    if(shouldSearchImages(text)){
+      await searchAndShowImages(text);
+    }
+
   }catch(error){
     thinking.remove();
 
-    conversation.pop();
+    if(conversation.length && conversation[conversation.length-1].role === "user"){
+      conversation.pop();
+    }
 
-    const errorMessage = addMessage(
+    addMessage(
       "No pude conectar con NOVA AI. Comprueba tu conexión e inténtalo de nuevo.",
       "bot error"
     );
