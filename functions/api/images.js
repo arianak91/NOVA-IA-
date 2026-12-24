@@ -1,126 +1,71 @@
 
-async function searchOpenverse(query) {
-  const url = new URL("https://api.openverse.org/v1/images/");
-  url.searchParams.set("q", query);
-  url.searchParams.set("page_size", "4");
-  url.searchParams.set("mature", "false");
-
-  const response = await fetch(url.toString());
-
-  if (!response.ok) {
-    throw new Error("HTTP " + response.status + ": " +
-      (await response.text()).slice(0, 250));
-  }
-
-  const data = await response.json();
-
-  return (data.results || [])
-    .filter(item => item.thumbnail && item.foreign_landing_url)
-    .map(item => ({
-      title: item.title || "Imagen",
-      image: item.thumbnail,
-      source: item.foreign_landing_url,
-      artist: item.creator || "Autor no indicado",
-      license: item.license || "Consultar licencia",
-      provider: "Openverse"
-    }));
-}
-
-async function searchWikimedia(query) {
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-
-  url.searchParams.set("action", "query");
-  url.searchParams.set("generator", "search");
-  url.searchParams.set("gsrsearch", query + " filetype:bitmap");
-  url.searchParams.set("gsrnamespace", "6");
-  url.searchParams.set("gsrlimit", "4");
-  url.searchParams.set("prop", "imageinfo");
-  url.searchParams.set("iiprop", "url|extmetadata");
-  url.searchParams.set("iiurlwidth", "900");
-  url.searchParams.set("format", "json");
-
-  const response = await fetch(url.toString(), {
-    headers: {
-      "User-Agent": "NOVA-AI/1.0"
-    }
-  });
-
-  if (!response.ok) {
-    throw new Error("HTTP " + response.status + ": " +
-      (await response.text()).slice(0, 250));
-  }
-
-  const data = await response.json();
-
-  if (data.error) {
-    throw new Error(data.error.info || "Error de Wikimedia");
-  }
-
-  const pages = Object.values(data.query?.pages || {});
-
-  return pages.map(page => {
-    const info = page.imageinfo?.[0];
-    if (!info?.thumburl) return null;
-
-    const metadata = info.extmetadata || {};
-
-    const clean = value =>
-      String(value || "").replace(/<[^>]*>/g, "").trim();
-
-    return {
-      title: page.title.replace(/^File:/, ""),
-      image: info.thumburl,
-      source: info.descriptionurl,
-      artist: clean(metadata.Artist?.value) || "Autor no indicado",
-      license: clean(metadata.LicenseShortName?.value) || "Consultar licencia",
-      provider: "Wikimedia Commons"
-    };
-  }).filter(Boolean);
-}
-
-export async function onRequestGet({ request }) {
-  const url = new URL(request.url);
-  const query = (url.searchParams.get("q") || "").trim();
-
-  if (query.length < 2) {
-    return Response.json({ images: [] });
-  }
-
-  const errors = [];
-
+export async function onRequestGet({ request, env }) {
   try {
-    const images = await searchOpenverse(query);
+    const url = new URL(request.url);
+    const query = (url.searchParams.get("q") || "").trim();
 
-    if (images.length) {
-      return Response.json({
-        provider: "Openverse",
-        images
-      });
+    if (query.length < 2) {
+      return Response.json({ images: [] });
     }
 
-    errors.push("Openverse: búsqueda sin resultados.");
-  } catch (error) {
-    errors.push("Openverse: " + error.message);
-  }
-
-  try {
-    const images = await searchWikimedia(query);
-
-    if (images.length) {
-      return Response.json({
-        provider: "Wikimedia Commons",
-        images
-      });
+    if (!env.SEARLO_API_KEY) {
+      return Response.json(
+        { error: "Falta configurar la clave de Searlo.", images: [] },
+        { status: 500 }
+      );
     }
 
-    errors.push("Wikimedia: búsqueda sin resultados.");
-  } catch (error) {
-    errors.push("Wikimedia: " + error.message);
-  }
+    const apiUrl = new URL(
+      "https://api.searlo.tech/api/v1/search/images"
+    );
 
-  return Response.json({
-    provider: null,
-    images: [],
-    diagnostics: errors
-  });
+    apiUrl.searchParams.set("q", query);
+    apiUrl.searchParams.set("limit", "6");
+    apiUrl.searchParams.set("gl", "us");
+    apiUrl.searchParams.set("hl", "es");
+    apiUrl.searchParams.set("imgType", "photo");
+
+    const response = await fetch(apiUrl.toString(), {
+      headers: {
+        "x-api-key": env.SEARLO_API_KEY
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json(
+        {
+          error: "Error en Searlo: " +
+            (data.message || data.error || response.status),
+          images: []
+        },
+        { status: response.status }
+      );
+    }
+
+    const images = (data.images || [])
+      .map(item => ({
+        title: item.title || item.alt || "Imagen",
+        image: item.thumbnailUrl || item.imageUrl,
+        fullImage: item.imageUrl || item.thumbnailUrl,
+        source: item.sourceUrl || item.link || "",
+        domain: item.source || item.domain || ""
+      }))
+      .filter(item => item.image);
+
+    return Response.json({
+      provider: "Searlo",
+      images
+    });
+
+  } catch (error) {
+    return Response.json(
+      {
+        error: "No se pudieron buscar imágenes.",
+        images: []
+      },
+      { status: 500 }
+    );
+  }
 }
