@@ -6,38 +6,170 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NOVA AI</title>
 <style>
-body {
-  background: #090b18;
-  color: white;
-  font-family: Arial;
-  text-align: center;
-  padding: 60px 15px;
-}
-h1 { color: #a78bfa; font-size: 42px; }
-.card {
-  background: #191b30;
-  padding: 30px;
-  border-radius: 20px;
-  max-width: 400px;
-  margin: 30px auto;
-}
-button {
-  background: #805ad5;
-  color: white;
-  border: 0;
-  padding: 15px 25px;
-  border-radius: 12px;
+*{box-sizing:border-box}
+body{margin:0;background:#090b14;color:white;font-family:Arial,sans-serif}
+header{height:65px;padding:15px 20px;border-bottom:1px solid #292b40;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:bold;color:#a78bfa}
+.credits{background:#241d40;color:#c4b5fd;padding:10px;border-radius:20px;font-size:13px}
+.layout{display:flex;min-height:calc(100vh - 65px)}
+aside{width:220px;background:#101322;padding:18px;border-right:1px solid #292b40}
+.menu{width:100%;background:transparent;color:#ddd;border:0;padding:15px;text-align:left;border-radius:10px;font-size:15px;margin:4px 0}
+.menu.active,.menu:hover{background:#29213f;color:#c4b5fd}
+main{flex:1;padding:25px;max-width:950px;margin:auto;width:100%}
+h1{font-size:29px}
+.sub{color:#9ca3af}
+.panel{background:#141729;border:1px solid #30344b;border-radius:18px;padding:20px;margin-top:20px}
+.hidden{display:none}
+#messages{height:340px;overflow-y:auto}
+.msg{padding:13px;margin:12px 0;border-radius:13px;line-height:1.5;white-space:pre-wrap}
+.bot{background:#252940}
+.user{background:#493274;margin-left:25px}
+.composer{display:flex;gap:8px;margin-top:15px}
+input{min-width:0;flex:1;background:#20243a;border:1px solid #41465e;color:white;padding:14px;border-radius:11px;font-size:15px}
+button{cursor:pointer}
+.send{background:#805ad5;border:0;color:white;padding:13px 17px;border-radius:11px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.tile{background:#1c2034;border:1px solid #353a54;border-radius:14px;padding:20px;color:white;text-align:left}
+.tile strong{display:block;margin:8px 0}
+.tile small{color:#9ca3af}
+.primary{background:#805ad5;border:0;color:white;padding:13px;border-radius:10px}
+.muted{color:#999;font-size:13px}
+footer{text-align:center;color:#777;padding:25px}
+@media(max-width:600px){
+aside{width:75px;padding:8px}
+.menu{font-size:0;text-align:center;padding:14px 2px}
+.menu span{font-size:21px}
+main{padding:16px 12px}
+.grid{grid-template-columns:1fr}
+h1{font-size:25px}
 }
 </style>
 </head>
 <body>
-<h1>✦ NOVA AI</h1>
-<div class="card">
-<h2>¡Bienvenido a Nova AI!</h2>
-<p>Tu universo de inteligencia artificial.</p>
-<button onclick="alert('¡Nova AI está funcionando!')">
-Comenzar
-</button>
+<header>
+<div class="logo">✦ NOVA AI</div>
+<div class="credits">⚡ <span id="creditCount">20</span> créditos</div>
+</header>
+
+<div class="layout">
+<aside>
+<button class="menu active" onclick="openTab('chat',this)"><span>💬</span> Chat</button>
+<button class="menu" onclick="openTab('images',this)"><span>🎨</span> Imágenes</button>
+<button class="menu" onclick="openTab('files',this)"><span>📁</span> Archivos</button>
+<button class="menu" onclick="openTab('tools',this)"><span>🛠️</span> Herramientas</button>
+<button class="menu" onclick="openTab('account',this)"><span>👤</span> Cuenta</button>
+</aside>
+
+<main>
+<section id="chat">
+<h1>Hola, bienvenido a Nova AI ✨</h1>
+<p class="sub">¿Qué quieres crear hoy?</p>
+<div class="panel">
+<div id="messages">
+<div class="msg bot">¡Hola! Soy Nova AI. 🌌
+
+Estoy lista para ayudarte a descubrir nuevas ideas.</div>
 </div>
+<div class="composer">
+<input id="prompt" placeholder="Pregúntale algo a Nova..." onkeydown="if(event.key==='Enter')send()">
+<button class="send" onclick="send()">➤</button>
+</div>
+</div>
+<p class="muted">Nova AI · Tu universo de inteligencia artificial</p>
+</section>
+
+<section id="images" class="hidden">
+<h1>🎨 Generador de imágenes</h1>
+<p class="sub">Convierte tus ideas en imágenes.</p>
+<div class="panel">
+<input id="imageText" placeholder="Describe tu imagen...">
+<br><br>
+<button class="primary" onclick="demo('images')">Crear imagen</button>
+<p class="muted" id="imageStatus">El generador real se conectará próximamente.</p>
+</div>
+</section>
+
+<section id="files" class="hidden">
+<h1>📁 Mis archivos</h1>
+<p class="sub">Prepara tus documentos para analizarlos.</p>
+<div class="panel">
+<input type="file" id="file">
+<p id="fileStatus" class="muted">Selecciona un archivo.</p>
+</div>
+</section>
+
+<section id="tools" class="hidden">
+<h1>🛠️ Herramientas Nova</h1>
+<p class="sub">Tu caja de herramientas inteligente.</p>
+<div class="grid">
+<button class="tile" onclick="demo('writing')">✍️ <strong>Escritura</strong><small>Ayuda con tus textos.</small></button>
+<button class="tile" onclick="demo('summary')">📚 <strong>Resúmenes</strong><small>Resume información.</small></button>
+<button class="tile" onclick="demo('ideas')">💡 <strong>Ideas</strong><small>Inspírate y crea.</small></button>
+<button class="tile" onclick="demo('translate')">🌍 <strong>Traductor</strong><small>Traduce tus textos.</small></button>
+</div>
+</section>
+
+<section id="account" class="hidden">
+<h1>👤 Mi cuenta</h1>
+<div class="panel">
+<h2>Bienvenido a Nova AI</h2>
+<p>Tu saldo actual:</p>
+<h1>⚡ <span id="accountCredits">20</span> créditos</h1>
+<p class="muted">Sistema de créditos de demostración.</p>
+<button class="primary" onclick="alert('Próximamente podrás conseguir créditos viendo anuncios.')">Conseguir créditos</button>
+</div>
+</section>
+</main>
+</div>
+
+<footer>NOVA AI © 2026 · Creado con ilusión 💜</footer>
+
+<script>
+let credits=20;
+function spend(){
+if(credits<=0){
+alert('Te has quedado sin créditos.');
+return false;
+}
+credits--;
+document.getElementById('creditCount').textContent=credits;
+document.getElementById('accountCredits').textContent=credits;
+return true;
+}
+function openTab(id,button){
+document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+document.querySelectorAll('.menu').forEach(b=>b.classList.remove('active'));
+button.classList.add('active');
+}
+function send(){
+let input=document.getElementById('prompt');
+let value=input.value.trim();
+if(!value)return;
+if(!spend())return;
+let box=document.getElementById('messages');
+let user=document.createElement('div');
+user.className='msg user';
+user.textContent=value;
+box.appendChild(user);
+let answer=document.createElement('div');
+answer.className='msg bot';
+answer.textContent='¡He recibido tu mensaje! ✨ Esta es la versión inicial de Nova AI. Pronto conectaremos un modelo de inteligencia artificial real para responderte.';
+box.appendChild(answer);
+input.value='';
+box.scrollTop=box.scrollHeight;
+}
+function demo(type){
+if(!spend())return;
+if(type==='images'){
+document.getElementById('imageStatus').textContent='Solicitud de imagen registrada. El generador real estará disponible al conectar un modelo.';
+}else{
+alert('Herramienta de demostración. La inteligencia artificial real se conectará próximamente.');
+}
+}
+document.getElementById('file').addEventListener('change',function(){
+document.getElementById('fileStatus').textContent=this.files.length?'Archivo seleccionado: '+this.files[0].name:'Selecciona un archivo.';
+});
+</script>
 </body>
 </html>
