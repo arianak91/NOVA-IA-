@@ -22,15 +22,30 @@ export async function onRequestGet({ request }) {
 
     const response = await fetch(api.toString(), {
       headers: {
-        "Api-User-Agent": "NOVA-AI/1.0"
+        "User-Agent": "NOVA-AI/1.0 (image search)",
+        "Accept": "application/json"
       }
     });
 
     if (!response.ok) {
-      throw new Error("No se pudo buscar imágenes.");
+      const details = await response.text();
+
+      return Response.json({
+        error: "Wikimedia respondió con error HTTP " + response.status,
+        details: details.slice(0, 500),
+        images: []
+      });
     }
 
     const data = await response.json();
+
+    if (data.error) {
+      return Response.json({
+        error: data.error.info || "Error de Wikimedia",
+        images: []
+      });
+    }
+
     const pages = Object.values(data.query?.pages || {});
 
     const images = pages.map(page => {
@@ -54,9 +69,9 @@ export async function onRequestGet({ request }) {
     return Response.json({ images });
 
   } catch (error) {
-    return Response.json(
-      { error: "No se pudieron cargar las imágenes.", images: [] },
-      { status: 500 }
-    );
+    return Response.json({
+      error: "Error de conexión: " + error.message,
+      images: []
+    });
   }
 }
