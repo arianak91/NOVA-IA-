@@ -1256,9 +1256,10 @@ async function send(){
   promptInput.value="";resizeInput(promptInput);
   conversation.push({role:"user",content:text});
   const thinking=thinkingAnimation();
+  let assistantBubble=null;
+  let reply="";
 
   try{
-    /* Crear conversación y guardar el mensaje del usuario si inició sesión */
     if(currentUser){
       await createConversation(text);
       await saveMessage("user",text);
@@ -1269,21 +1270,69 @@ async function send(){
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({messages:conversation.slice(-10)})
     });
-    const data=await response.json();
-    if(!response.ok||!data.reply)throw new Error(data.error||"No pude obtener una respuesta.");
+    if(!response.ok){
+      const err=await response.json().catch(()=>({}));
+      throw new Error(err.error||"No pude obtener una respuesta.");
+    }
+    if(!response.body)throw new Error("Tu navegador no admite respuestas en directo.");
 
-    thinking.remove();
-    conversation.push({role:"assistant",content:data.reply});
-    addMessage(data.reply,"bot");
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer="";
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split(/\r?\n/);
+      buffer=lines.pop()||"";
+      for(const line of lines){
+        if(!line.startsWith("data:"))continue;
+        const payload=line.slice(5).trim();
+        if(!payload||payload==="[DONE]")continue;
+        let packet;
+        try{packet=JSON.parse(payload)}catch(e){continue}
+        if(packet.error)throw new Error(packet.error);
+        const chunk=packet.response||packet.token||packet.text||"";
+        if(typeof chunk==="string"&&chunk){
+          reply+=chunk;
+          if(!assistantBubble){
+            thinking.remove();
+            assistantBubble=document.createElement("div");
+            assistantBubble.className="msg bot";
+            messages.appendChild(assistantBubble);
+          }
+          renderMarkdown(assistantBubble,reply);
+          messages.scrollTop=messages.scrollHeight;
+        }
+      }
+    }
+    if(buffer.trim().startsWith("data:")){
+      const payload=buffer.trim().slice(5).trim();
+      if(payload&&payload!=="[DONE]"){
+        try{
+          const packet=JSON.parse(payload);
+          const chunk=packet.response||packet.token||packet.text||"";
+          if(typeof chunk==="string")reply+=chunk;
+        }catch(e){}
+      }
+    }
+    if(!reply.trim())throw new Error("NOVA no devolvió texto. Inténtalo otra vez.");
+    if(!assistantBubble){
+      thinking.remove();
+      assistantBubble=addMessage(reply,"bot");
+    }else{
+      renderMarkdown(assistantBubble,reply);
+    }
+    conversation.push({role:"assistant",content:reply});
     spend();
-
-    if(currentUser)await saveMessage("assistant",data.reply);
+    if(currentUser)await saveMessage("assistant",reply);
     if(shouldSearchImages(text))await searchAndShowImages(text);
 
   }catch(error){
     thinking.remove();
+    if(assistantBubble)assistantBubble.remove();
     if(conversation.length&&conversation[conversation.length-1].role==="user")conversation.pop();
-    addMessage("No pude conectar con NOVA AI. Comprueba tu conexión e inténtalo de nuevo.","bot error");
+    addMessage("No pude conectar con NOVA AI. "+(error.message||"Comprueba tu conexión e inténtalo de nuevo."),"bot error");
     console.error(error);
   }finally{
     sending=false;sendButton.disabled=false;promptInput.focus();
