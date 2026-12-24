@@ -21,12 +21,13 @@ h1{font-size:29px}
 .panel{background:#141729;border:1px solid #30344b;border-radius:18px;padding:20px;margin-top:20px}
 .hidden{display:none}
 #messages{height:340px;overflow-y:auto}
-.msg{padding:13px;margin:12px 0;border-radius:13px;line-height:1.5;white-space:pre-wrap}
+.msg{padding:13px;margin:12px 0;border-radius:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .bot{background:#252940}
 .user{background:#493274;margin-left:25px}
 .composer{display:flex;gap:8px;margin-top:15px}
 input{min-width:0;flex:1;background:#20243a;border:1px solid #41465e;color:white;padding:14px;border-radius:11px;font-size:15px}
 button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
 .send{background:#805ad5;border:0;color:white;padding:13px 17px;border-radius:11px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
 .tile{background:#1c2034;border:1px solid #353a54;border-radius:14px;padding:20px;color:white;text-align:left}
@@ -72,8 +73,9 @@ Estoy lista para ayudarte a descubrir nuevas ideas.</div>
 </div>
 <div class="composer">
 <input id="prompt" placeholder="Pregúntale algo a Nova..." onkeydown="if(event.key==='Enter')send()">
-<button class="send" onclick="send()">➤</button>
+<button class="send" id="sendButton" onclick="send()">➤</button>
 </div>
+<p class="muted" id="chatStatus">Conectada al servicio de Nova AI.</p>
 </div>
 <p class="muted">Nova AI · Tu universo de inteligencia artificial</p>
 </section>
@@ -125,50 +127,129 @@ Estoy lista para ayudarte a descubrir nuevas ideas.</div>
 <footer>NOVA AI © 2026 · Creado con ilusión 💜</footer>
 
 <script>
-let credits=20;
+let credits = 20;
+let conversation = [];
+let sending = false;
+
 function spend(){
-if(credits<=0){
-alert('Te has quedado sin créditos.');
-return false;
+  if(credits <= 0){
+    alert('Te has quedado sin créditos.');
+    return false;
+  }
+
+  credits--;
+  document.getElementById('creditCount').textContent = credits;
+  document.getElementById('accountCredits').textContent = credits;
+  return true;
 }
-credits--;
-document.getElementById('creditCount').textContent=credits;
-document.getElementById('accountCredits').textContent=credits;
-return true;
-}
+
 function openTab(id,button){
-document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
-document.getElementById(id).classList.remove('hidden');
-document.querySelectorAll('.menu').forEach(b=>b.classList.remove('active'));
-button.classList.add('active');
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  document.querySelectorAll('.menu').forEach(b=>b.classList.remove('active'));
+  button.classList.add('active');
 }
-function send(){
-let input=document.getElementById('prompt');
-let value=input.value.trim();
-if(!value)return;
-if(!spend())return;
-let box=document.getElementById('messages');
-let user=document.createElement('div');
-user.className='msg user';
-user.textContent=value;
-box.appendChild(user);
-let answer=document.createElement('div');
-answer.className='msg bot';
-answer.textContent='¡He recibido tu mensaje! ✨ Esta es la versión inicial de Nova AI. Pronto conectaremos un modelo de inteligencia artificial real para responderte.';
-box.appendChild(answer);
-input.value='';
-box.scrollTop=box.scrollHeight;
+
+async function send(){
+  const input = document.getElementById('prompt');
+  const sendButton = document.getElementById('sendButton');
+  const status = document.getElementById('chatStatus');
+  const value = input.value.trim();
+
+  if(!value || sending) return;
+
+  if(credits <= 0){
+    alert('Te has quedado sin créditos.');
+    return;
+  }
+
+  const box = document.getElementById('messages');
+
+  const user = document.createElement('div');
+  user.className = 'msg user';
+  user.textContent = value;
+  box.appendChild(user);
+
+  const answer = document.createElement('div');
+  answer.className = 'msg bot';
+  answer.textContent = 'Nova AI está pensando...';
+  box.appendChild(answer);
+
+  input.value = '';
+  sending = true;
+  input.disabled = true;
+  sendButton.disabled = true;
+  status.textContent = 'Conectando con inteligencia artificial...';
+
+  box.scrollTop = box.scrollHeight;
+
+  const pendingMessages = [
+    ...conversation,
+    {role:'user',content:value}
+  ];
+
+  try{
+    const response = await fetch('/api/chat',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json'
+      },
+      body:JSON.stringify({
+        messages:pendingMessages
+      })
+    });
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.error || 'Error del servidor.');
+    }
+
+    if(typeof data.reply !== 'string' || !data.reply.trim()){
+      throw new Error('La IA no devolvió una respuesta válida.');
+    }
+
+    answer.textContent = data.reply;
+
+    conversation.push(
+      {role:'user',content:value},
+      {role:'assistant',content:data.reply}
+    );
+
+    spend();
+    status.textContent = 'Nova AI está lista para ayudarte.';
+
+  }catch(error){
+    answer.textContent = 'No pude conectar con Nova AI. ' + error.message;
+    user.remove();
+    answer.remove();
+    input.value = value;
+    status.textContent = 'No se pudo completar la solicitud. Inténtalo de nuevo.';
+  }finally{
+    sending = false;
+    input.disabled = false;
+    sendButton.disabled = false;
+    input.focus();
+    box.scrollTop = box.scrollHeight;
+  }
 }
+
 function demo(type){
-if(!spend())return;
-if(type==='images'){
-document.getElementById('imageStatus').textContent='Solicitud de imagen registrada. El generador real estará disponible al conectar un modelo.';
-}else{
-alert('Herramienta de demostración. La inteligencia artificial real se conectará próximamente.');
+  if(!spend()) return;
+
+  if(type==='images'){
+    document.getElementById('imageStatus').textContent =
+      'Solicitud de demostración. El generador real estará disponible próximamente.';
+  }else{
+    alert('Herramienta de demostración. Próximamente estará conectada a Nova AI.');
+  }
 }
-}
+
 document.getElementById('file').addEventListener('change',function(){
-document.getElementById('fileStatus').textContent=this.files.length?'Archivo seleccionado: '+this.files[0].name:'Selecciona un archivo.';
+  document.getElementById('fileStatus').textContent =
+    this.files.length
+      ? 'Archivo seleccionado: '+this.files[0].name
+      : 'Selecciona un archivo.';
 });
 </script>
 </body>
