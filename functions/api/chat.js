@@ -40,13 +40,23 @@ export async function onRequestPost({ request, env }) {
             content: "Eres Nova AI, una asistente inteligente, amable y útil. Responde en español cuando el usuario escriba en español."
           },
           ...messages
-        ]
+        ],
+        chat_template_kwargs: {
+          enable_thinking: false
+        }
       }
     );
 
-    return Response.json({
-      reply: result.response || "No pude generar una respuesta."
-    });
+    const reply =
+      result?.response ||
+      result?.choices?.[0]?.message?.content ||
+      result?.output_text;
+
+    if (!reply || typeof reply !== "string") {
+      throw new Error("El modelo no devolvió texto.");
+    }
+
+    return Response.json({ reply });
 
   } catch (error) {
     return Response.json(
