@@ -1,4 +1,3 @@
-
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.IA) {
@@ -25,10 +24,22 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    const enhancedPrompt =
+      "Create a highly detailed, polished, photorealistic image. " +
+      "Natural realistic lighting, accurate anatomy and proportions, " +
+      "rich fine textures, sharp focus, coherent composition, " +
+      "professional photography, high visual quality. " +
+      "Avoid distortions, extra fingers, duplicated objects, " +
+      "unwanted text, watermarks, and artificial-looking details. " +
+      "User's scene: " + prompt.trim();
+
     const result = await env.IA.run(
-      "@cf/black-forest-labs/flux-1-schnell",
+      "@cf/black-forest-labs/flux-2-dev",
       {
-        prompt: prompt.trim()
+        multipart: {
+          body: { prompt: enhancedPrompt },
+          contentType: "multipart/form-data"
+        }
       }
     );
 
@@ -39,7 +50,6 @@ export async function onRequestPost({ request, env }) {
     return Response.json({
       image: `data:image/jpeg;base64,${result.image}`
     });
-
   } catch (error) {
     return Response.json(
       { error: "No pude generar la imagen. Inténtalo de nuevo." },

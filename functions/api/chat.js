@@ -1,4 +1,3 @@
-
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.IA) {
@@ -9,7 +8,6 @@ export async function onRequestPost({ request, env }) {
     }
 
     const body = await request.json();
-
     if (!Array.isArray(body.messages)) {
       return Response.json(
         { error: "No se recibieron mensajes válidos." },
@@ -31,7 +29,7 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const result = await env.IA.run(
+    const stream = await env.IA.run(
       "@cf/google/gemma-4-26b-a4b-it",
       {
         messages: [
@@ -41,23 +39,22 @@ export async function onRequestPost({ request, env }) {
           },
           ...messages
         ],
-        chat_template_kwargs: {
-          enable_thinking: false
-        }
+        chat_template_kwargs: { enable_thinking: false },
+        stream: true
       }
     );
 
-    const reply =
-      result?.response ||
-      result?.choices?.[0]?.message?.content ||
-      result?.output_text;
-
-    if (!reply || typeof reply !== "string") {
-      throw new Error("El modelo no devolvió texto.");
+    if (!stream || typeof stream.getReader !== "function") {
+      throw new Error("El modelo no devolvió un flujo de texto.");
     }
 
-    return Response.json({ reply });
-
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
   } catch (error) {
     return Response.json(
       { error: "No pude conectar con Nova AI. Inténtalo de nuevo." },
