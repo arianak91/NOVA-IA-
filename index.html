@@ -4,253 +4,752 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090914">
 <title>NOVA AI</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#090b14;color:white;font-family:Arial,sans-serif}
-header{height:65px;padding:15px 20px;border-bottom:1px solid #292b40;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:23px;font-weight:bold;color:#a78bfa}
-.credits{background:#241d40;color:#c4b5fd;padding:10px;border-radius:20px;font-size:13px}
-.layout{display:flex;min-height:calc(100vh - 65px)}
-aside{width:220px;background:#101322;padding:18px;border-right:1px solid #292b40}
-.menu{width:100%;background:transparent;color:#ddd;border:0;padding:15px;text-align:left;border-radius:10px;font-size:15px;margin:4px 0}
-.menu.active,.menu:hover{background:#29213f;color:#c4b5fd}
-main{flex:1;padding:25px;max-width:950px;margin:auto;width:100%}
-h1{font-size:29px}
-.sub{color:#9ca3af}
-.panel{background:#141729;border:1px solid #30344b;border-radius:18px;padding:20px;margin-top:20px}
-.hidden{display:none}
-#messages{height:340px;overflow-y:auto}
-.msg{padding:13px;margin:12px 0;border-radius:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.bot{background:#252940}
-.user{background:#493274;margin-left:25px}
-.composer{display:flex;gap:8px;margin-top:15px}
-input{min-width:0;flex:1;background:#20243a;border:1px solid #41465e;color:white;padding:14px;border-radius:11px;font-size:15px}
+
+:root{
+  --bg:#090914;
+  --panel:#10101e;
+  --panel2:#171729;
+  --border:#292940;
+  --purple:#9865ff;
+  --text:#f5f2ff;
+  --muted:#9693aa;
+}
+
+body{
+  margin:0;
+  height:100dvh;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+
+button,input{font:inherit}
 button{cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.send{background:#805ad5;border:0;color:white;padding:13px 17px;border-radius:11px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
-.tile{background:#1c2034;border:1px solid #353a54;border-radius:14px;padding:20px;color:white;text-align:left}
-.tile strong{display:block;margin:8px 0}
-.tile small{color:#9ca3af}
-.primary{background:#805ad5;border:0;color:white;padding:13px;border-radius:10px}
-.muted{color:#999;font-size:13px}
-footer{text-align:center;color:#777;padding:25px}
-@media(max-width:600px){
-aside{width:75px;padding:8px}
-.menu{font-size:0;text-align:center;padding:14px 2px}
-.menu span{font-size:21px}
-main{padding:16px 12px}
-.grid{grid-template-columns:1fr}
-h1{font-size:25px}
+
+.app{
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  position:relative;
+}
+
+/* BARRA SUPERIOR */
+
+header{
+  height:64px;
+  min-height:64px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 17px;
+  border-bottom:1px solid #ffffff12;
+  background:#0b0b17;
+  z-index:5;
+}
+
+.header-left,.header-right{
+  display:flex;
+  align-items:center;
+  gap:13px;
+}
+
+.logo{
+  font-size:19px;
+  font-weight:800;
+  letter-spacing:1.5px;
+  background:linear-gradient(90deg,#fff,#b38aff);
+  -webkit-background-clip:text;
+  color:transparent;
+}
+
+.icon-btn{
+  width:39px;
+  height:39px;
+  border:0;
+  border-radius:12px;
+  color:#e9e2ff;
+  background:transparent;
+  font-size:22px;
+  display:grid;
+  place-items:center;
+}
+
+.icon-btn:active{background:#ffffff18}
+
+.credits{
+  color:#c9b4ff;
+  font-size:12px;
+  background:#9865ff18;
+  border:1px solid #9865ff35;
+  padding:7px 10px;
+  border-radius:20px;
+}
+
+/* MENÚ LATERAL */
+
+.overlay{
+  position:fixed;
+  inset:0;
+  background:#0009;
+  z-index:8;
+  display:none;
+}
+
+.overlay.show{display:block}
+
+.sidebar{
+  position:fixed;
+  z-index:9;
+  top:0;
+  bottom:0;
+  left:0;
+  width:min(290px,82vw);
+  padding:20px;
+  background:#11111f;
+  border-right:1px solid var(--border);
+  transform:translateX(-105%);
+  transition:transform .25s ease;
+}
+
+.sidebar.open{transform:translateX(0)}
+
+.side-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:25px;
+}
+
+.side-title{
+  font-size:18px;
+  font-weight:bold;
+  color:#c5a7ff;
+}
+
+.side-button{
+  width:100%;
+  padding:14px;
+  border:1px solid var(--border);
+  background:#19192b;
+  color:white;
+  border-radius:13px;
+  text-align:left;
+  margin-bottom:10px;
+  font-size:14px;
+}
+
+.side-button:active{background:#29213e}
+
+.side-label{
+  color:var(--muted);
+  font-size:12px;
+  margin:25px 5px 10px;
+}
+
+.history-empty{
+  color:#77748b;
+  font-size:13px;
+  line-height:1.6;
+  padding:8px 5px;
+}
+
+/* CHAT */
+
+main{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  max-width:850px;
+  margin:auto;
+  padding:0 17px;
+}
+
+.messages{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  padding:28px 0 22px;
+  display:flex;
+  flex-direction:column;
+  gap:22px;
+  scroll-behavior:smooth;
+}
+
+.welcome{
+  margin:auto;
+  text-align:center;
+  padding:20px 10px;
+  animation:fadeIn .5s ease;
+}
+
+.welcome-orb{
+  width:65px;
+  height:65px;
+  margin:0 auto 20px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#e6caff,#9865ff 35%,#402078 70%,#171027);
+  box-shadow:0 0 30px #9865ff66,0 0 70px #7139d933;
+  animation:breathe 3s ease-in-out infinite;
+}
+
+.welcome h1{
+  font-size:27px;
+  margin:0 0 10px;
+  font-weight:700;
+}
+
+.welcome p{
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.6;
+  margin:0;
+}
+
+.msg{
+  max-width:88%;
+  line-height:1.65;
+  font-size:15px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  animation:fadeIn .2s ease;
+}
+
+.msg.user{
+  align-self:flex-end;
+  background:#242039;
+  border:1px solid #ffffff12;
+  padding:12px 15px;
+  border-radius:18px 18px 5px 18px;
+}
+
+.msg.bot{
+  align-self:flex-start;
+  padding:5px 3px;
+  color:#f0ebff;
+}
+
+.msg.error{color:#ffaaaa}
+
+/* NÚCLEO GALÁCTICO */
+
+.thinking{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding:5px 0;
+  animation:fadeIn .3s ease;
+}
+
+.galaxy{
+  width:43px;
+  height:43px;
+  position:relative;
+  flex:none;
+  filter:drop-shadow(0 0 9px #9865ff77);
+}
+
+.galaxy-core{
+  position:absolute;
+  width:17px;
+  height:17px;
+  left:13px;
+  top:13px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#d8b7ff 25%,#9865ff 65%,#5425a3);
+  box-shadow:0 0 12px #c49aff,0 0 25px #8b4cff;
+  animation:corePulse 1.5s ease-in-out infinite;
+}
+
+.orbit{
+  position:absolute;
+  inset:3px;
+  border:1px solid #b98cff99;
+  border-radius:50%;
+  animation:orbit 2.5s linear infinite;
+}
+
+.orbit.two{
+  inset:8px -3px;
+  transform:rotate(60deg);
+  border-color:#8e6bff99;
+  animation-duration:3.2s;
+}
+
+.orbit.three{
+  inset:8px -3px;
+  transform:rotate(-60deg);
+  border-color:#e1baff77;
+  animation-duration:4s;
+}
+
+.particle{
+  position:absolute;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:#e8caff;
+  box-shadow:0 0 8px #c89aff;
+  top:0;
+  left:18px;
+}
+
+.thinking-text{
+  font-size:13px;
+  color:#b9a4e9;
+  letter-spacing:.2px;
+  animation:textPulse 1.5s ease-in-out infinite;
+}
+
+/* CAJA DE ESCRITURA */
+
+.composer-wrap{
+  padding:10px 0 max(15px,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--bg) 18%);
+}
+
+.composer{
+  display:flex;
+  align-items:flex-end;
+  gap:9px;
+  padding:10px;
+  background:#151525;
+  border:1px solid #35334d;
+  border-radius:22px;
+  box-shadow:0 8px 35px #0005;
+}
+
+.composer:focus-within{
+  border-color:#8e65d9;
+  box-shadow:0 0 0 2px #9865ff18;
+}
+
+.plus-wrap{position:relative}
+
+.plus-btn{
+  width:39px;
+  height:39px;
+  border:0;
+  border-radius:13px;
+  background:#25243a;
+  color:#e8dfff;
+  font-size:25px;
+}
+
+#prompt{
+  flex:1;
+  min-width:0;
+  max-height:120px;
+  resize:none;
+  outline:none;
+  border:0;
+  background:transparent;
+  color:white;
+  font-size:15px;
+  line-height:1.5;
+  padding:9px 2px;
+}
+
+#prompt::placeholder{color:#858198}
+
+.send-btn{
+  width:39px;
+  height:39px;
+  flex:none;
+  border:0;
+  border-radius:13px;
+  background:linear-gradient(135deg,#a77aff,#7541d5);
+  color:white;
+  font-size:21px;
+  box-shadow:0 3px 14px #8d54ed55;
+}
+
+.send-btn:disabled{
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+.disclaimer{
+  color:#69667c;
+  text-align:center;
+  font-size:10px;
+  margin-top:10px;
+}
+
+/* MENÚ DE ARCHIVOS */
+
+.attach-menu{
+  position:absolute;
+  bottom:51px;
+  left:0;
+  width:180px;
+  padding:7px;
+  background:#202034;
+  border:1px solid #393650;
+  border-radius:15px;
+  box-shadow:0 12px 35px #0009;
+  display:none;
+  z-index:6;
+}
+
+.attach-menu.show{display:block}
+
+.attach-option{
+  width:100%;
+  border:0;
+  background:transparent;
+  color:#eee9ff;
+  text-align:left;
+  padding:12px;
+  border-radius:9px;
+  font-size:13px;
+}
+
+.attach-option:active{background:#ffffff18}
+
+.attachment-preview{
+  display:none;
+  color:#cbb6ff;
+  font-size:12px;
+  padding:7px 12px;
+}
+
+.attachment-preview.show{display:block}
+
+/* AVISOS */
+
+.toast{
+  position:fixed;
+  bottom:105px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#28243b;
+  border:1px solid #51416f;
+  color:#eee6ff;
+  border-radius:12px;
+  padding:11px 15px;
+  font-size:12px;
+  z-index:20;
+  display:none;
+  max-width:90%;
+  text-align:center;
+}
+
+.toast.show{display:block}
+
+@keyframes orbit{
+  from{transform:rotate(0deg)}
+  to{transform:rotate(360deg)}
+}
+
+@keyframes corePulse{
+  0%,100%{transform:scale(.85);opacity:.85}
+  50%{transform:scale(1.18);opacity:1}
+}
+
+@keyframes breathe{
+  0%,100%{transform:scale(.96);box-shadow:0 0 25px #9865ff55,0 0 55px #7139d922}
+  50%{transform:scale(1.05);box-shadow:0 0 38px #9865ff88,0 0 75px #7139d944}
+}
+
+@keyframes textPulse{
+  0%,100%{opacity:.55}
+  50%{opacity:1}
+}
+
+@keyframes fadeIn{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+@media(min-width:700px){
+  main{padding-left:28px;padding-right:28px}
+  .messages{padding-top:38px}
+  .msg{font-size:15.5px}
 }
 </style>
 </head>
+
 <body>
+
+<div class="app">
+
 <header>
-<div class="logo">✦ NOVA AI</div>
-<div class="credits">⚡ <span id="creditCount">20</span> créditos</div>
+  <div class="header-left">
+    <button class="icon-btn" onclick="toggleMenu()" aria-label="Abrir menú">☰</button>
+    <div class="logo">NOVA AI</div>
+  </div>
+
+  <div class="header-right">
+    <div class="credits">✦ <span id="creditCount">20</span></div>
+    <button class="icon-btn" onclick="showLogin()" aria-label="Cuenta">👤</button>
+    <button class="icon-btn" onclick="newChat()" aria-label="Nuevo chat">✏️</button>
+  </div>
 </header>
 
-<div class="layout">
-<aside>
-<button class="menu active" onclick="openTab('chat',this)"><span>💬</span> Chat</button>
-<button class="menu" onclick="openTab('images',this)"><span>🎨</span> Imágenes</button>
-<button class="menu" onclick="openTab('files',this)"><span>📁</span> Archivos</button>
-<button class="menu" onclick="openTab('tools',this)"><span>🛠️</span> Herramientas</button>
-<button class="menu" onclick="openTab('account',this)"><span>👤</span> Cuenta</button>
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="side-top">
+    <div class="side-title">NOVA AI</div>
+    <button class="icon-btn" onclick="toggleMenu()">✕</button>
+  </div>
+
+  <button class="side-button" onclick="newChat()">＋ &nbsp; Nuevo chat</button>
+
+  <div class="side-label">HISTORIAL</div>
+  <div class="history-empty">
+    Tus conversaciones aparecerán aquí cuando esté disponible el historial con cuenta.
+  </div>
+
+  <div class="side-label">TU CUENTA</div>
+  <button class="side-button" onclick="showLogin()">👤 &nbsp; Iniciar sesión</button>
 </aside>
 
 <main>
-<section id="chat">
-<h1>Hola, bienvenido a Nova AI ✨</h1>
-<p class="sub">¿Qué quieres crear hoy?</p>
-<div class="panel">
-<div id="messages">
-<div class="msg bot">¡Hola! Soy Nova AI. 🌌
+  <section class="messages" id="messages">
+    <div class="welcome" id="welcome">
+      <div class="welcome-orb"></div>
+      <h1>Hola, soy NOVA</h1>
+      <p>Tu inteligencia artificial.<br>¿En qué puedo ayudarte hoy?</p>
+    </div>
+  </section>
 
-Estoy lista para ayudarte a descubrir nuevas ideas.</div>
-</div>
-<div class="composer">
-<input id="prompt" placeholder="Pregúntale algo a Nova..." onkeydown="if(event.key==='Enter')send()">
-<button class="send" id="sendButton" onclick="send()">➤</button>
-</div>
-<p class="muted" id="chatStatus">Conectada al servicio de Nova AI.</p>
-</div>
-<p class="muted">Nova AI · Tu universo de inteligencia artificial</p>
-</section>
+  <div class="composer-wrap">
 
-<section id="images" class="hidden">
-<h1>🎨 Generador de imágenes</h1>
-<p class="sub">Convierte tus ideas en imágenes.</p>
-<div class="panel">
-<input id="imageText" placeholder="Describe tu imagen...">
-<br><br>
-<button class="primary" onclick="demo('images')">Crear imagen</button>
-<p class="muted" id="imageStatus">El generador real se conectará próximamente.</p>
-</div>
-</section>
+    <div class="attachment-preview" id="attachmentPreview"></div>
 
-<section id="files" class="hidden">
-<h1>📁 Mis archivos</h1>
-<p class="sub">Prepara tus documentos para analizarlos.</p>
-<div class="panel">
-<input type="file" id="file">
-<p id="fileStatus" class="muted">Selecciona un archivo.</p>
-</div>
-</section>
+    <div class="composer">
 
-<section id="tools" class="hidden">
-<h1>🛠️ Herramientas Nova</h1>
-<p class="sub">Tu caja de herramientas inteligente.</p>
-<div class="grid">
-<button class="tile" onclick="demo('writing')">✍️ <strong>Escritura</strong><small>Ayuda con tus textos.</small></button>
-<button class="tile" onclick="demo('summary')">📚 <strong>Resúmenes</strong><small>Resume información.</small></button>
-<button class="tile" onclick="demo('ideas')">💡 <strong>Ideas</strong><small>Inspírate y crea.</small></button>
-<button class="tile" onclick="demo('translate')">🌍 <strong>Traductor</strong><small>Traduce tus textos.</small></button>
-</div>
-</section>
+      <div class="plus-wrap">
+        <button class="plus-btn" onclick="toggleAttachMenu()" aria-label="Adjuntar">＋</button>
 
-<section id="account" class="hidden">
-<h1>👤 Mi cuenta</h1>
-<div class="panel">
-<h2>Bienvenido a Nova AI</h2>
-<p>Tu saldo actual:</p>
-<h1>⚡ <span id="accountCredits">20</span> créditos</h1>
-<p class="muted">Sistema de créditos de demostración.</p>
-<button class="primary" onclick="alert('Próximamente podrás conseguir créditos viendo anuncios.')">Conseguir créditos</button>
-</div>
-</section>
+        <div class="attach-menu" id="attachMenu">
+          <button class="attach-option" onclick="chooseFile('camera')">📷 &nbsp; Cámara</button>
+          <button class="attach-option" onclick="chooseFile('photos')">🖼️ &nbsp; Fotos</button>
+          <button class="attach-option" onclick="chooseFile('files')">📁 &nbsp; Archivos</button>
+        </div>
+      </div>
+
+      <textarea id="prompt" rows="1" placeholder="Escribe un mensaje..." oninput="resizeInput(this)" onkeydown="handleEnter(event)"></textarea>
+
+      <button class="send-btn" id="sendButton" onclick="send()">↑</button>
+    </div>
+
+    <div class="disclaimer">NOVA AI puede cometer errores. Verifica la información importante.</div>
+  </div>
 </main>
+
 </div>
 
-<footer>NOVA AI © 2026 · Creado con ilusión 💜</footer>
+<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+<input type="file" id="photoInput" accept="image/*" hidden>
+<input type="file" id="fileInput" hidden>
+
+<div class="toast" id="toast"></div>
 
 <script>
-let credits = 20;
 let conversation = [];
 let sending = false;
+let credits = 20;
+let selectedFile = null;
 
-function spend(){
-  if(credits <= 0){
-    alert('Te has quedado sin créditos.');
-    return false;
-  }
+const messages = document.getElementById("messages");
+const promptInput = document.getElementById("prompt");
+const sendButton = document.getElementById("sendButton");
 
-  credits--;
-  document.getElementById('creditCount').textContent = credits;
-  document.getElementById('accountCredits').textContent = credits;
-  return true;
+function toggleMenu(){
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("overlay").classList.toggle("show");
 }
 
-function openTab(id,button){
-  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
-  document.getElementById(id).classList.remove('hidden');
-  document.querySelectorAll('.menu').forEach(b=>b.classList.remove('active'));
-  button.classList.add('active');
+function closeMenu(){
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("overlay").classList.remove("show");
+}
+
+function showToast(text){
+  const toast = document.getElementById("toast");
+  toast.textContent = text;
+  toast.classList.add("show");
+  setTimeout(()=>toast.classList.remove("show"),2800);
+}
+
+function showLogin(){
+  closeMenu();
+  showToast("El inicio de sesión estará disponible próximamente.");
+}
+
+function newChat(){
+  if(sending) return;
+
+  conversation = [];
+  selectedFile = null;
+  document.getElementById("attachmentPreview").classList.remove("show");
+  document.getElementById("attachmentPreview").textContent = "";
+
+  messages.innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-orb"></div>
+      <h1>Hola, soy NOVA</h1>
+      <p>Tu inteligencia artificial.<br>¿En qué puedo ayudarte hoy?</p>
+    </div>
+  `;
+
+  promptInput.value = "";
+  resizeInput(promptInput);
+  closeMenu();
+}
+
+function resizeInput(element){
+  element.style.height = "auto";
+  element.style.height = Math.min(element.scrollHeight,120) + "px";
+}
+
+function handleEnter(event){
+  if(event.key === "Enter" && !event.shiftKey){
+    event.preventDefault();
+    send();
+  }
+}
+
+function addMessage(text,role){
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  return div;
+}
+
+function thinkingAnimation(){
+  const div = document.createElement("div");
+  div.className = "thinking";
+  div.id = "thinking";
+
+  div.innerHTML = `
+    <div class="galaxy">
+      <div class="orbit"><span class="particle"></span></div>
+      <div class="orbit two"><span class="particle"></span></div>
+      <div class="orbit three"><span class="particle"></span></div>
+      <div class="galaxy-core"></div>
+    </div>
+    <span class="thinking-text">NOVA está pensando...</span>
+  `;
+
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  return div;
+}
+
+function spend(){
+  if(credits > 0) credits--;
+  document.getElementById("creditCount").textContent = credits;
 }
 
 async function send(){
-  const input = document.getElementById('prompt');
-  const sendButton = document.getElementById('sendButton');
-  const status = document.getElementById('chatStatus');
-  const value = input.value.trim();
+  const text = promptInput.value.trim();
 
-  if(!value || sending) return;
+  if(!text || sending) return;
 
-  if(credits <= 0){
-    alert('Te has quedado sin créditos.');
+  if(selectedFile){
+    showToast("La conexión para enviar archivos estará disponible próximamente.");
     return;
   }
 
-  const box = document.getElementById('messages');
-
-  const user = document.createElement('div');
-  user.className = 'msg user';
-  user.textContent = value;
-  box.appendChild(user);
-
-  const answer = document.createElement('div');
-  answer.className = 'msg bot';
-  answer.textContent = 'Nova AI está pensando...';
-  box.appendChild(answer);
-
-  input.value = '';
   sending = true;
-  input.disabled = true;
   sendButton.disabled = true;
-  status.textContent = 'Conectando con inteligencia artificial...';
 
-  box.scrollTop = box.scrollHeight;
+  const welcome = document.getElementById("welcome");
+  if(welcome) welcome.remove();
 
-  const pendingMessages = [
-    ...conversation,
-    {role:'user',content:value}
-  ];
+  addMessage(text,"user");
+  promptInput.value = "";
+  resizeInput(promptInput);
+
+  conversation.push({role:"user",content:text});
+
+  const pendingMessages = conversation.slice(-10);
+  const thinking = thinkingAnimation();
 
   try{
-    const response = await fetch('/api/chat',{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json'
-      },
-      body:JSON.stringify({
-        messages:pendingMessages
-      })
+    const response = await fetch("/api/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({messages:pendingMessages})
     });
 
     const data = await response.json();
 
-    if(!response.ok){
-      throw new Error(data.error || 'Error del servidor.');
+    if(!response.ok || !data.reply){
+      throw new Error(data.error || "No pude obtener una respuesta.");
     }
 
-    if(typeof data.reply !== 'string' || !data.reply.trim()){
-      throw new Error('La IA no devolvió una respuesta válida.');
-    }
+    thinking.remove();
 
-    answer.textContent = data.reply;
-
-    conversation.push(
-      {role:'user',content:value},
-      {role:'assistant',content:data.reply}
-    );
-
+    conversation.push({role:"assistant",content:data.reply});
+    addMessage(data.reply,"bot");
     spend();
-    status.textContent = 'Nova AI está lista para ayudarte.';
 
   }catch(error){
-    answer.textContent = 'No pude conectar con Nova AI. ' + error.message;
-    user.remove();
-    answer.remove();
-    input.value = value;
-    status.textContent = 'No se pudo completar la solicitud. Inténtalo de nuevo.';
+    thinking.remove();
+
+    conversation.pop();
+
+    const errorMessage = addMessage(
+      "No pude conectar con NOVA AI. Comprueba tu conexión e inténtalo de nuevo.",
+      "bot error"
+    );
   }finally{
     sending = false;
-    input.disabled = false;
     sendButton.disabled = false;
-    input.focus();
-    box.scrollTop = box.scrollHeight;
+    promptInput.focus();
   }
 }
 
-function demo(type){
-  if(!spend()) return;
+/* ADJUNTOS */
 
-  if(type==='images'){
-    document.getElementById('imageStatus').textContent =
-      'Solicitud de demostración. El generador real estará disponible próximamente.';
+function toggleAttachMenu(){
+  document.getElementById("attachMenu").classList.toggle("show");
+}
+
+function chooseFile(type){
+  document.getElementById("attachMenu").classList.remove("show");
+
+  if(type === "camera"){
+    document.getElementById("cameraInput").click();
+  }else if(type === "photos"){
+    document.getElementById("photoInput").click();
   }else{
-    alert('Herramienta de demostración. Próximamente estará conectada a Nova AI.');
+    document.getElementById("fileInput").click();
   }
 }
 
-document.getElementById('file').addEventListener('change',function(){
-  document.getElementById('fileStatus').textContent =
-    this.files.length
-      ? 'Archivo seleccionado: '+this.files[0].name
-      : 'Selecciona un archivo.';
+function handleFile(file){
+  if(!file) return;
+
+  selectedFile = file;
+
+  const preview = document.getElementById("attachmentPreview");
+  preview.textContent = "📎 " + file.name + " · Seleccionado";
+  preview.classList.add("show");
+
+  showToast("Archivo seleccionado. El envío a NOVA todavía no está conectado.");
+}
+
+["cameraInput","photoInput","fileInput"].forEach(id=>{
+  document.getElementById(id).addEventListener("change",event=>{
+    handleFile(event.target.files[0]);
+  });
 });
 </script>
+
 </body>
 </html>
