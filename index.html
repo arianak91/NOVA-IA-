@@ -922,12 +922,19 @@ function renderList(parent,lines,i,firstMatch,depth){
   parent.appendChild(list);return i;
 }
 function renderMarkdown(container,text){
+  const source=String(text??"");
+  container.replaceChildren();
+  container.classList.remove("has-wide");
   const fragment=document.createDocumentFragment();
   try{
-    renderBlocks(fragment,String(text).replace(/\r\n?/g,"\n").split("\n"));
+    const lines=source.replace(/\r\n?/g,"\n").split("\n");
+    renderBlocks(fragment,lines);
     container.classList.add("md");container.appendChild(fragment);
     if(container.querySelector(".code-block,.table-wrap"))container.classList.add("has-wide");
-  }catch(error){console.log("Markdown:",error);container.textContent=text}
+  }catch(error){
+    console.error("NOVA Markdown error:",error);
+    container.textContent=source;
+  }
 }
 function addMessage(text,role){
   const div=document.createElement("div");div.className="msg "+role;
@@ -1258,6 +1265,13 @@ async function send(){
   const thinking=thinkingAnimation();
   let assistantBubble=null;
   let reply="";
+  let renderFrame=0;
+  const renderAssistant=()=>{
+    renderFrame=0;
+    if(!assistantBubble)return;
+    renderMarkdown(assistantBubble,reply);
+    messages.scrollTop=messages.scrollHeight;
+  };
 
   try{
     if(currentUser){
@@ -1279,49 +1293,49 @@ async function send(){
     const reader=response.body.getReader();
     const decoder=new TextDecoder();
     let buffer="";
+    const processPayload=payload=>{
+      if(!payload||payload==="[DONE]")return;
+      const packet=JSON.parse(payload);
+      if(packet.error)throw new Error(packet.error);
+      const chunk=packet.response||packet.token||packet.text||"";
+      if(typeof chunk==="string"&&chunk){
+        reply+=chunk;
+        if(!assistantBubble){
+          thinking.remove();
+          assistantBubble=document.createElement("div");
+          assistantBubble.className="msg bot";
+          messages.appendChild(assistantBubble);
+        }
+        if(!renderFrame)renderFrame=requestAnimationFrame(renderAssistant);
+      }
+    };
+    const processLine=line=>{
+      if(!line.startsWith("data:"))return;
+      const payload=line.slice(5).trim();
+      if(!payload||payload==="[DONE]")return;
+      try{processPayload(payload)}catch(error){
+        if(error instanceof SyntaxError)return;
+        throw error;
+      }
+    };
     while(true){
       const {value,done}=await reader.read();
       if(done)break;
       buffer+=decoder.decode(value,{stream:true});
       const lines=buffer.split(/\r?\n/);
       buffer=lines.pop()||"";
-      for(const line of lines){
-        if(!line.startsWith("data:"))continue;
-        const payload=line.slice(5).trim();
-        if(!payload||payload==="[DONE]")continue;
-        let packet;
-        try{packet=JSON.parse(payload)}catch(e){continue}
-        if(packet.error)throw new Error(packet.error);
-        const chunk=packet.response||packet.token||packet.text||"";
-        if(typeof chunk==="string"&&chunk){
-          reply+=chunk;
-          if(!assistantBubble){
-            thinking.remove();
-            assistantBubble=document.createElement("div");
-            assistantBubble.className="msg bot";
-            messages.appendChild(assistantBubble);
-          }
-          renderMarkdown(assistantBubble,reply);
-          messages.scrollTop=messages.scrollHeight;
-        }
-      }
+      for(const line of lines)processLine(line);
     }
-    if(buffer.trim().startsWith("data:")){
-      const payload=buffer.trim().slice(5).trim();
-      if(payload&&payload!=="[DONE]"){
-        try{
-          const packet=JSON.parse(payload);
-          const chunk=packet.response||packet.token||packet.text||"";
-          if(typeof chunk==="string")reply+=chunk;
-        }catch(e){}
-      }
-    }
+    buffer+=decoder.decode();
+    if(buffer.trim())processLine(buffer.trim());
     if(!reply.trim())throw new Error("NOVA no devolvió texto. Inténtalo otra vez.");
+    if(renderFrame){
+      cancelAnimationFrame(renderFrame);
+      renderAssistant();
+    }
     if(!assistantBubble){
       thinking.remove();
       assistantBubble=addMessage(reply,"bot");
-    }else{
-      renderMarkdown(assistantBubble,reply);
     }
     conversation.push({role:"assistant",content:reply});
     spend();
@@ -1329,6 +1343,7 @@ async function send(){
     if(shouldSearchImages(text))await searchAndShowImages(text);
 
   }catch(error){
+    if(renderFrame){cancelAnimationFrame(renderFrame);renderFrame=0}
     thinking.remove();
     if(assistantBubble)assistantBubble.remove();
     if(conversation.length&&conversation[conversation.length-1].role==="user")conversation.pop();

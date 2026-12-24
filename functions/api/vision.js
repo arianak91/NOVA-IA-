@@ -8,11 +8,30 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const body = await request.json();
-    const { image, prompt } = body;
+    let body;
 
-    if (typeof image !== "string" ||
-        !/^data:image\/(jpeg|png|webp);base64,/.test(image)) {
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { error: "La solicitud no contiene JSON válido." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return Response.json(
+        { error: "La solicitud no contiene una imagen válida." },
+        { status: 400 }
+      );
+    }
+
+    const { image, prompt } = body;
+    const imageMatch = typeof image === "string"
+      ? image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i)
+      : null;
+
+    if (!imageMatch || imageMatch[2].length % 4 !== 0) {
       return Response.json(
         { error: "La imagen no es válida." },
         { status: 400 }
@@ -23,6 +42,25 @@ export async function onRequestPost({ request, env }) {
       return Response.json(
         { error: "La imagen es demasiado grande." },
         { status: 413 }
+      );
+    }
+
+    const imageType = imageMatch[1].toLowerCase();
+    const prefix = atob(imageMatch[2].slice(0, 16));
+    const isJpeg = imageType === "jpeg" &&
+      prefix.charCodeAt(0) === 0xff &&
+      prefix.charCodeAt(1) === 0xd8 &&
+      prefix.charCodeAt(2) === 0xff;
+    const isPng = imageType === "png" &&
+      prefix.slice(0, 8) === "\x89PNG\r\n\x1a\n";
+    const isWebp = imageType === "webp" &&
+      prefix.slice(0, 4) === "RIFF" &&
+      prefix.slice(8, 12) === "WEBP";
+
+    if (!isJpeg && !isPng && !isWebp) {
+      return Response.json(
+        { error: "El contenido no coincide con el formato de la imagen." },
+        { status: 400 }
       );
     }
 
@@ -55,9 +93,17 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    const reply =
-      result?.response ||
-      result?.choices?.[0]?.message?.content;
+    const content = result?.choices?.[0]?.message?.content;
+    const reply = typeof result?.response === "string"
+      ? result.response
+      : typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content
+            .filter(part => typeof part?.text === "string")
+            .map(part => part.text)
+            .join("")
+          : "";
 
     if (!reply || typeof reply !== "string") {
       throw new Error("El modelo no devolvió una respuesta válida.");
@@ -66,6 +112,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ reply });
 
   } catch (error) {
+    console.error("NOVA vision error:", error);
     return Response.json(
       { error: "No pude analizar la imagen. Inténtalo de nuevo." },
       { status: 500 }

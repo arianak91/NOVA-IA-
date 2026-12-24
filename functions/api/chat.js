@@ -34,9 +34,18 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const body = await request.json();
+    let body;
 
-    if (!Array.isArray(body.messages)) {
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { error: "La solicitud no contiene JSON válido." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || !Array.isArray(body.messages)) {
       return Response.json(
         { error: "No se recibieron mensajes válidos." },
         { status: 400 }
@@ -81,18 +90,13 @@ export async function onRequestPost({ request, env }) {
 
     const reader = upstream.getReader();
     const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
 
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
 
-    async function processLine(line) {
-      if (!line.startsWith("data:")) return;
-
-      const payload = line.slice(5).trim();
-
-      if (!payload) return;
-
-      if (payload === "[DONE]") return;
+    async function processPayload(payload) {
+      if (!payload || payload === "[DONE]") return;
 
       let packet;
 
@@ -129,6 +133,24 @@ export async function onRequestPost({ request, env }) {
 
     const pump = (async () => {
       let buffer = "";
+      let dataLines = [];
+
+      async function processLine(line) {
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+
+        if (!line) {
+          if (dataLines.length) {
+            await processPayload(dataLines.join("\n"));
+            dataLines = [];
+          }
+          return;
+        }
+
+        if (line.startsWith(":")) return;
+        if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).replace(/^ /, ""));
+        }
+      }
 
       try {
         while (true) {
@@ -136,9 +158,9 @@ export async function onRequestPost({ request, env }) {
 
           if (done) break;
 
-          buffer += new TextDecoder().decode(value, { stream: true });
+          buffer += decoder.decode(value, { stream: true });
 
-          const lines = buffer.split(/\r?\n/);
+          const lines = buffer.split("\n");
           buffer = lines.pop() || "";
 
           for (const line of lines) {
@@ -146,8 +168,12 @@ export async function onRequestPost({ request, env }) {
           }
         }
 
+        buffer += decoder.decode();
         if (buffer.trim()) {
-          await processLine(buffer.trim());
+          await processLine(buffer);
+        }
+        if (dataLines.length) {
+          await processPayload(dataLines.join("\n"));
         }
 
         await writer.write(encoder.encode("data: [DONE]\n\n"));
