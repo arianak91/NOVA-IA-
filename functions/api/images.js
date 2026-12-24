@@ -1,7 +1,6 @@
 
 async function searchOpenverse(query) {
   const url = new URL("https://api.openverse.org/v1/images/");
-
   url.searchParams.set("q", query);
   url.searchParams.set("page_size", "4");
   url.searchParams.set("mature", "false");
@@ -9,7 +8,8 @@ async function searchOpenverse(query) {
   const response = await fetch(url.toString());
 
   if (!response.ok) {
-    throw new Error("Openverse HTTP " + response.status);
+    throw new Error("HTTP " + response.status + ": " +
+      (await response.text()).slice(0, 250));
   }
 
   const data = await response.json();
@@ -41,15 +41,21 @@ async function searchWikimedia(query) {
 
   const response = await fetch(url.toString(), {
     headers: {
-      "User-Agent": "NOVA-AI/1.0 (https://nova-ia-22d.pages.dev)"
+      "User-Agent": "NOVA-AI/1.0"
     }
   });
 
   if (!response.ok) {
-    throw new Error("Wikimedia HTTP " + response.status);
+    throw new Error("HTTP " + response.status + ": " +
+      (await response.text()).slice(0, 250));
   }
 
   const data = await response.json();
+
+  if (data.error) {
+    throw new Error(data.error.info || "Error de Wikimedia");
+  }
+
   const pages = Object.values(data.query?.pages || {});
 
   return pages.map(page => {
@@ -80,12 +86,7 @@ export async function onRequestGet({ request }) {
     return Response.json({ images: [] });
   }
 
-  if (query.length > 150) {
-    return Response.json({
-      error: "La búsqueda es demasiado larga.",
-      images: []
-    }, { status: 400 });
-  }
+  const errors = [];
 
   try {
     const images = await searchOpenverse(query);
@@ -96,8 +97,10 @@ export async function onRequestGet({ request }) {
         images
       });
     }
+
+    errors.push("Openverse: búsqueda sin resultados.");
   } catch (error) {
-    // Si Openverse falla, intentamos Wikimedia.
+    errors.push("Openverse: " + error.message);
   }
 
   try {
@@ -109,13 +112,15 @@ export async function onRequestGet({ request }) {
         images
       });
     }
+
+    errors.push("Wikimedia: búsqueda sin resultados.");
   } catch (error) {
-    // Los dos buscadores fallaron.
+    errors.push("Wikimedia: " + error.message);
   }
 
   return Response.json({
     provider: null,
     images: [],
-    message: "No encontramos imágenes en este momento."
+    diagnostics: errors
   });
 }
