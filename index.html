@@ -219,6 +219,76 @@ header{
 .side-title{letter-spacing:2px;background:linear-gradient(90deg,#fff,#b99aff);-webkit-background-clip:text;color:transparent}
 .side-button{background:#ffffff06;border-color:#ffffff12;transition:.2s}
 .side-button:hover,.history-open:hover{background:#9865ff18;border-color:#9865ff55}
+.side-label{
+  margin:22px 5px 10px;color:#9188a6;font-size:10px;font-weight:700;
+  letter-spacing:1.7px;text-transform:uppercase;
+}
+.history-empty{
+  margin:2px 5px;padding:12px 10px;border:1px dashed #ffffff12;
+  border-radius:12px;color:#928aa4;font-size:12px;
+}
+.history-item{
+  position:relative;display:flex;align-items:center;gap:5px;margin-bottom:6px;
+  padding:3px;border:1px solid transparent;border-radius:14px;
+}
+.history-item:hover{background:#ffffff07;border-color:#ffffff0b}
+.history-item.active{
+  background:linear-gradient(90deg,#9865ff20,#9865ff08);
+  border-color:#b18aff38;
+  box-shadow:0 0 18px #9865ff12 inset;
+}
+.history-open{
+  min-height:42px;padding:10px 8px 10px 12px;border:1px solid transparent;
+  border-radius:11px;background:transparent;color:#ded6ef;font-size:13px;
+  transition:background .2s,border-color .2s,color .2s;
+}
+.history-open:hover{border-color:transparent;background:transparent}
+.history-open.active{
+  background:transparent;border:1px solid transparent;color:#fff;
+  box-shadow:none;
+}
+.history-menu-button{
+  width:36px;height:36px;flex:none;border:1px solid transparent;border-radius:10px;
+  background:transparent;color:#aca2bf;display:grid;place-items:center;
+  font-size:21px;line-height:1;
+}
+.history-menu-button:hover,.history-menu-button.open{
+  background:#9865ff18;border-color:#9865ff38;color:#f3ebff;
+}
+.history-menu{
+  position:absolute;z-index:12;right:4px;top:44px;width:150px;padding:6px;
+  border:1px solid #594477;border-radius:12px;background:#211d32;
+  box-shadow:0 14px 38px #000b;display:none;
+}
+.history-menu.open{display:block}
+.history-delete{
+  width:100%;border:0;border-radius:8px;background:transparent;color:#ffbdc8;
+  display:flex;align-items:center;gap:8px;padding:10px;text-align:left;font-size:13px;
+}
+.history-delete:hover{background:#ff6c8220;color:#ffdce2}
+@media(max-width:600px){
+  .history-item{min-height:48px}
+  .history-open{min-height:44px;font-size:13.5px}
+  .history-menu-button{width:40px;height:40px}
+}
+.delete-overlay{
+  position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+  padding:18px;background:#000b;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.delete-overlay.show{display:flex}
+.delete-card{
+  width:min(390px,100%);padding:22px;border:1px solid #59447766;border-radius:20px;
+  background:linear-gradient(150deg,#1a1730,#10101c);box-shadow:0 24px 90px #000c;
+}
+.delete-card h2{margin:0 0 8px;font-size:20px;color:#f6f1ff}
+.delete-card p{margin:0;color:#b1a8c2;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.delete-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.delete-cancel,.delete-confirm{
+  min-height:42px;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:700;
+}
+.delete-cancel{border:1px solid #ffffff18;background:#ffffff08;color:#ddd5ec}
+.delete-confirm{border:1px solid #ff8fa538;background:#ff6c8226;color:#ffd7de}
+.delete-confirm:disabled{opacity:.55;cursor:not-allowed}
 main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding-right:clamp(14px,3vw,30px)}
 .messages{scrollbar-width:thin;scrollbar-color:#59427c transparent;padding-top:clamp(24px,6vh,64px)}
 .welcome{position:relative;max-width:560px;padding:30px 18px;isolation:isolate}
@@ -366,6 +436,17 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
 <input type="file" id="fileInput" hidden>
 <div class="toast" id="toast"></div>
 
+<div class="delete-overlay" id="deleteOverlay" onclick="deleteBackdrop(event)">
+  <div class="delete-card" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+    <h2 id="deleteTitle">Eliminar conversación</h2>
+    <p id="deleteDescription">Esta acción no se puede deshacer.</p>
+    <div class="delete-actions">
+      <button class="delete-cancel" type="button" onclick="closeDeleteConfirm()">Cancelar</button>
+      <button class="delete-confirm" id="deleteConfirm" type="button" onclick="confirmDeleteConversation()">Eliminar chat</button>
+    </div>
+  </div>
+</div>
+
 <!-- VENTANA DE AUTENTICACIÓN -->
 <div class="auth-overlay" id="authOverlay" onclick="authBackdrop(event)">
   <div class="auth-card">
@@ -394,6 +475,8 @@ let currentUser = null;
 let currentConversationId = null;
 let authMode = "signin";
 let recoveryMode = false;
+let pendingDeleteConversationId = null;
+let deletingConversation = false;
 
 const messages = document.getElementById("messages");
 const promptInput = document.getElementById("prompt");
@@ -632,14 +715,113 @@ async function loadHistory(){
   data.forEach(item=>{
     const row=document.createElement("div");
     row.className="history-item";
+    if(item.id===currentConversationId)row.classList.add("active");
+
     const button=document.createElement("button");
     button.className="history-open"+(item.id===currentConversationId?" active":"");
     button.textContent=item.title||"Nuevo chat";
     button.title=item.title||"Nuevo chat";
     button.onclick=()=>loadConversation(item.id);
+
+    const menuWrap=document.createElement("div");
+    menuWrap.style.position="relative";
+    menuWrap.style.flex="none";
+
+    const menuButton=document.createElement("button");
+    menuButton.type="button";
+    menuButton.className="history-menu-button";
+    menuButton.textContent="⋯";
+    menuButton.setAttribute("aria-label","Opciones de "+(item.title||"Nuevo chat"));
+    menuButton.setAttribute("aria-haspopup","menu");
+
+    const menu=document.createElement("div");
+    menu.className="history-menu";
+    menu.setAttribute("role","menu");
+
+    const deleteButton=document.createElement("button");
+    deleteButton.type="button";
+    deleteButton.className="history-delete";
+    deleteButton.innerHTML='<svg class="ic ic-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"/></svg><span>Eliminar chat</span>';
+    deleteButton.onclick=event=>{
+      event.stopPropagation();
+      closeHistoryMenus();
+      openDeleteConfirm(item.id,item.title||"Nuevo chat");
+    };
+
+    menu.appendChild(deleteButton);
+    menuButton.onclick=event=>{
+      event.stopPropagation();
+      const shouldOpen=!menu.classList.contains("open");
+      closeHistoryMenus();
+      if(shouldOpen){
+        menu.classList.add("open");
+        menuButton.classList.add("open");
+      }
+    };
+    menuWrap.appendChild(menuButton);
+    menuWrap.appendChild(menu);
     row.appendChild(button);
+    row.appendChild(menuWrap);
     list.appendChild(row);
   });
+}
+function closeHistoryMenus(){
+  document.querySelectorAll(".history-menu.open").forEach(menu=>menu.classList.remove("open"));
+  document.querySelectorAll(".history-menu-button.open").forEach(button=>button.classList.remove("open"));
+}
+document.addEventListener("click",event=>{
+  if(!event.target.closest(".history-item"))closeHistoryMenus();
+});
+function openDeleteConfirm(id,title){
+  if(sending||deletingConversation)return;
+  pendingDeleteConversationId=id;
+  document.getElementById("deleteDescription").textContent=
+    `“${title}” se eliminará permanentemente de este historial.`;
+  document.getElementById("deleteConfirm").disabled=false;
+  document.getElementById("deleteOverlay").classList.add("show");
+}
+function closeDeleteConfirm(force=false){
+  if(deletingConversation&&!force)return;
+  pendingDeleteConversationId=null;
+  document.getElementById("deleteOverlay").classList.remove("show");
+}
+function deleteBackdrop(event){
+  if(event.target.id==="deleteOverlay")closeDeleteConfirm();
+}
+async function confirmDeleteConversation(){
+  if(!currentUser||!pendingDeleteConversationId||deletingConversation)return;
+  const id=pendingDeleteConversationId;
+  const wasOpen=id===currentConversationId;
+  const confirmButton=document.getElementById("deleteConfirm");
+  deletingConversation=true;
+  confirmButton.disabled=true;
+  confirmButton.textContent="Eliminando...";
+
+  try{
+    const {data,error}=await supabaseClient
+      .from("conversations")
+      .delete()
+      .eq("id",id)
+      .eq("user_id",currentUser.id)
+      .select("id");
+
+    if(error)throw error;
+    if(!data?.length)throw new Error("La conversación no existe o no pertenece a tu cuenta.");
+
+    if(wasOpen)newChat();
+    closeDeleteConfirm(true);
+    await loadHistory();
+    showToast("Conversación eliminada.");
+  }catch(error){
+    console.error("No se pudo eliminar la conversación:",error);
+    closeDeleteConfirm(true);
+    showToast("No se pudo eliminar la conversación. Inténtalo de nuevo.");
+  }finally{
+    deletingConversation=false;
+    pendingDeleteConversationId=null;
+    confirmButton.disabled=false;
+    confirmButton.textContent="Eliminar chat";
+  }
 }
 async function loadConversation(id){
   if(!currentUser||sending) return;
