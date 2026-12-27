@@ -41,7 +41,7 @@ header{height:64px;min-height:64px;display:flex;align-items:center;justify-conte
 
 /* CHAT */
 main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:850px;margin:auto;padding:0 17px}
-.messages{flex:1;min-height:0;overflow-y:auto;padding:28px 0 22px;display:flex;flex-direction:column;gap:22px;scroll-behavior:smooth}
+.messages{flex:1;min-height:0;overflow-y:auto;padding:28px 0 22px;display:flex;flex-direction:column;gap:22px;scroll-behavior:auto}
 .welcome{margin:auto;text-align:center;padding:20px 10px;animation:fadeIn .5s ease}
 .welcome-orb{width:65px;height:65px;margin:0 auto 20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e6caff,#9865ff 35%,#402078 70%,#171027);box-shadow:0 0 30px #9865ff66,0 0 70px #7139d933;animation:breathe 3s ease-in-out infinite}
 .welcome h1{font-size:27px;margin:0 0 10px;font-weight:700}
@@ -656,6 +656,27 @@ let deletingConversation = false;
 const messages = document.getElementById("messages");
 const promptInput = document.getElementById("prompt");
 const sendButton = document.getElementById("sendButton");
+const AUTO_SCROLL_THRESHOLD = 64;
+let autoScrollEnabled = true;
+let previousMessagesScrollTop = messages.scrollTop;
+
+function isNearMessagesBottom(){
+  return messages.scrollHeight-messages.clientHeight-messages.scrollTop<=AUTO_SCROLL_THRESHOLD;
+}
+function resetMessagesScroll(){
+  autoScrollEnabled=true;
+  messages.scrollTop=0;
+  previousMessagesScrollTop=messages.scrollTop;
+}
+messages.addEventListener("scroll",()=>{
+  const currentScrollTop=messages.scrollTop;
+  if(currentScrollTop<previousMessagesScrollTop)autoScrollEnabled=false;
+  else if(isNearMessagesBottom())autoScrollEnabled=true;
+  previousMessagesScrollTop=currentScrollTop;
+},{passive:true});
+messages.addEventListener("wheel",event=>{
+  if(event.deltaY<0)autoScrollEnabled=false;
+},{passive:true});
 
 function toggleMenu(){
   document.getElementById("sidebar").classList.toggle("open");
@@ -1039,6 +1060,7 @@ async function loadConversation(id){
   currentConversationId=id;
   releaseImages();
   messages.innerHTML="";
+  resetMessagesScroll();
   conversation=(data||[]).map(item=>{
     const image=item.content.match(IMAGE_MARK);
     if(image&&item.role==="user"){
@@ -1069,6 +1091,7 @@ function showWelcome(){
       <h1>Hola, soy NOVA</h1>
       <p>Tu inteligencia artificial.<br>¿En qué puedo ayudarte hoy?</p>
     </div>`;
+  resetMessagesScroll();
 }
 async function createConversation(firstMessage){
   if(!currentUser||currentConversationId) return currentConversationId;
@@ -1324,7 +1347,7 @@ function renderMarkdown(container,text){
 function addMessage(text,role){
   const div=document.createElement("div");div.className="msg "+role;
   if(role==="bot")renderMarkdown(div,text);else div.textContent=text;
-  messages.appendChild(div);messages.scrollTop=messages.scrollHeight;return div;
+  messages.appendChild(div);scrollToBottom();return div;
 }
 function thinkingAnimation(){
   const div=document.createElement("div");div.className="thinking";div.id="thinking";
@@ -1336,7 +1359,7 @@ function thinkingAnimation(){
       <div class="galaxy-core"></div>
     </div>
     <span class="thinking-text">NOVA está pensando...</span>`;
-  messages.appendChild(div);messages.scrollTop=messages.scrollHeight;return div;
+  messages.appendChild(div);scrollToBottom();return div;
 }
 
 /* BÚSQUEDA DE IMÁGENES */
@@ -1349,7 +1372,7 @@ function shouldSearchImages(text){
 }
 async function searchAndShowImages(text){
   const loading=document.createElement("div");loading.className="image-loading";loading.textContent="Buscando imágenes...";
-  messages.appendChild(loading);messages.scrollTop=messages.scrollHeight;
+  messages.appendChild(loading);scrollToBottom();
   try{
     const response=await fetch("/api/images?q="+encodeURIComponent(text));
     const data=await response.json();
@@ -1366,7 +1389,7 @@ async function searchAndShowImages(text){
       const caption=document.createElement("span");caption.className="image-caption";caption.textContent=item.title||"Ver imagen";
       link.appendChild(img);link.appendChild(caption);gallery.appendChild(link);
     });
-    if(gallery.children.length){messages.appendChild(gallery);messages.scrollTop=messages.scrollHeight}
+    if(gallery.children.length){messages.appendChild(gallery);scrollToBottom()}
   }catch(error){loading.remove();console.log("Búsqueda de imágenes:",error)}
 }
 function spend(){
@@ -1391,7 +1414,10 @@ function isImageRequest(text){
   return /^(?:crea(?:r|me|s)?|genera(?:r|me|s)?|crees|generes|disenes|dibujes|haz(?:me)?|hacer(?:me)?|hagas|disena(?:r|me|s)?|dibuja(?:r|me|s)?)\s+(?:(?:un|una|unos|unas|otro|otra|el|la|\d+)\s+)?(?:(?:nuev[oa]|bonit[oa]|lind[oa]|bella|bello)\s+)?(?:foto(?:grafia)?s?|imagen(?:es)?|dibujos?|ilustracion(?:es)?|fondos? de pantalla|wallpapers?|retratos?|avatar(?:es)?|logo(?:tipo)?s?|poster(?:s|es)?|carteles|cartel)\b/.test(t);
 }
 
-function scrollToBottom(){messages.scrollTop=messages.scrollHeight}
+function scrollToBottom(){
+  if(!autoScrollEnabled)return;
+  messages.scrollTop=messages.scrollHeight;
+}
 
 function createImageCard(){
   return createEl("div",undefined,"gen-card");
@@ -1654,7 +1680,7 @@ async function send(){
     renderFrame=0;
     if(!assistantBubble)return;
     renderMarkdown(assistantBubble,reply);
-    messages.scrollTop=messages.scrollHeight;
+    scrollToBottom();
   };
 
   try{
