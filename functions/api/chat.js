@@ -32,6 +32,23 @@ function getGeminiError(payload, status) {
   return "Gemini no pudo completar la solicitud. Inténtalo de nuevo.";
 }
 
+function getGeminiErrorLog(payload, httpStatus, apiKey, messages) {
+  const error = payload?.error;
+  let message = typeof error?.message === "string" ? error.message : "";
+
+  if (apiKey) message = message.split(apiKey).join("[REDACTED]");
+  for (const item of messages) {
+    if (item.content) message = message.split(item.content).join("[REDACTED]");
+  }
+
+  return {
+    httpStatus,
+    errorCode: Number.isInteger(error?.code) ? error.code : undefined,
+    errorStatus: typeof error?.status === "string" ? error.status : undefined,
+    message: message.slice(0, 500) || undefined
+  };
+}
+
 function extractText(packet) {
   const parts = packet?.candidates?.[0]?.content?.parts;
   if (!Array.isArray(parts)) return "";
@@ -140,7 +157,10 @@ export async function onRequestPost({ request, env }) {
       } catch {
         // Use the HTTP status if Gemini returned a non-JSON error response.
       }
-      console.error("NOVA Gemini API error:", upstream.status);
+      console.error(
+        "NOVA Gemini API error:",
+        getGeminiErrorLog(payload, upstream.status, env.GEMINI_API_KEY, messages)
+      );
       return Response.json(
         { error: getGeminiError(payload, upstream.status) },
         { status: 502 }
@@ -187,7 +207,19 @@ export async function onRequestPost({ request, env }) {
             }
 
             if (packet.error) {
-              streamError = getGeminiError({ error: packet.error }, 502);
+              const geminiStatus = Number.isInteger(packet.error.code)
+                ? packet.error.code
+                : 502;
+              streamError = getGeminiError({ error: packet.error }, geminiStatus);
+              console.error(
+                "NOVA Gemini stream API error:",
+                getGeminiErrorLog(
+                  { error: packet.error },
+                  upstream.status,
+                  env.GEMINI_API_KEY,
+                  messages
+                )
+              );
               throw new Error("Gemini devolvió un error durante el streaming.");
             }
 
