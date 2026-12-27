@@ -1,4 +1,4 @@
-const MODEL = "gemini-2.5-flash";
+const MODEL = "gemini-3.5-flash-lite";
 const SYSTEM_INSTRUCTION =
   "Eres Nova AI, una asistente inteligente, amable y útil. Responde en español cuando el usuario escriba en español.";
 
