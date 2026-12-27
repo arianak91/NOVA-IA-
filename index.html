@@ -347,6 +347,74 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
 .toast{background:#211b34;border-color:#795aa8;box-shadow:0 12px 35px #0008}
 .image-card,.gen-card{border-color:#ffffff20;box-shadow:0 10px 30px #0003}
 .code-block{box-shadow:0 8px 24px #0002}
+.credits-trigger{
+  min-height:38px;display:flex;align-items:center;gap:6px;padding:7px 11px;
+  border:1px solid #b18aff38;border-radius:999px;background:linear-gradient(120deg,#9c69ff20,#6f4bd018);
+  color:#dbcaff;font-size:12px;white-space:nowrap;transition:background .2s,border-color .2s;
+}
+.credits-trigger:hover{background:#9865ff30;border-color:#b18aff70}
+.credits-trigger:focus-visible,.credits-close:focus-visible,.credits-preview-button:focus-visible{outline:2px solid #c8aaff;outline-offset:3px}
+.credits-trigger svg{flex:none}
+.credits-overlay{
+  position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
+  padding:20px;background:#05040cbf;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.credits-overlay.show{display:flex}
+.credits-sheet{
+  display:flex;flex-direction:column;width:min(100%,480px);max-height:min(88dvh,820px);
+  overflow:hidden;border:1px solid #b18aff38;border-radius:24px;
+  background:linear-gradient(155deg,#19152a,#0e0d18 72%);box-shadow:0 24px 90px #000c;
+}
+.credits-panel-top{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 20px 15px;border-bottom:1px solid #ffffff10}
+.credits-eyebrow{margin:0 0 5px;color:#a897c5;font-size:10px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}
+.credits-title{margin:0;color:#f7f2ff;font-size:22px;letter-spacing:-.35px}
+.credits-close{width:38px;height:38px;flex:none;border:1px solid #ffffff12;border-radius:12px;background:#ffffff08;color:#e9e2ff;font-size:22px;line-height:1}
+.credits-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px max(20px,env(safe-area-inset-bottom));scrollbar-width:thin;scrollbar-color:#59427c transparent}
+.credits-balance{
+  position:relative;overflow:hidden;padding:18px;border:1px solid #b18aff38;border-radius:18px;
+  background:radial-gradient(ellipse at 100% 0,rgba(147,95,255,.24),transparent 55%),linear-gradient(135deg,#231b39,#171424);
+}
+.credits-balance-label{margin:0;color:#c4b8d9;font-size:12px}
+.credits-balance-number{display:block;margin-top:3px;color:#fff;font-size:40px;font-weight:750;letter-spacing:-1.5px;line-height:1.1}
+.credits-balance-note{display:block;margin-top:6px;color:#a69ab9;font-size:11px}
+.credits-daily,.credits-ad-card{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #ffffff12;border-radius:16px;background:#ffffff06}
+.credits-daily-icon,.credits-ad-icon,.credits-history-icon{
+  width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid #b18aff27;border-radius:12px;
+  background:#9865ff15;color:#cdb6ff;
+}
+.credits-daily-copy,.credits-ad-copy,.credits-history-copy{flex:1;min-width:0}
+.credits-daily-title,.credits-ad-title{display:block;color:#f0eaff;font-size:13px;font-weight:700}
+.credits-daily-note,.credits-ad-note{display:block;margin-top:4px;color:#a59bb7;font-size:11px;line-height:1.45}
+.credits-daily-state{flex:none;color:#cdb6ff;font-size:10px;font-weight:700}
+.credits-ad-card{align-items:flex-start;border-color:#9e73e52b;background:linear-gradient(110deg,#9865ff12,#ffffff04)}
+.credits-ad-icon{margin-top:1px}
+.credits-ad-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.credits-coming-soon{padding:4px 7px;border:1px solid #a77bff45;border-radius:999px;background:#9865ff19;color:#d4beff;font-size:9px;font-weight:700;letter-spacing:.45px;text-transform:uppercase}
+.credits-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:3px 0 8px}
+.credits-section-heading h3{margin:0;color:#eee8fa;font-size:13px}
+.credits-preview-label{color:#8f879f;font-size:10px}
+.credits-history{display:grid;gap:8px}
+.credits-history-row{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid #ffffff0c;border-radius:14px;background:#ffffff04}
+.credits-history-icon{width:34px;height:34px;border-radius:11px;color:#bda5f4}
+.credits-history-title{display:block;color:#e6e0f0;font-size:11px;font-weight:600}
+.credits-history-kind{display:block;margin-top:4px;color:#8e879c;font-size:10px}
+.credits-history-amount{flex:none;color:#d8c3ff;font-size:11px;font-weight:700}
+.credits-preview-button{
+  width:100%;min-height:42px;margin-top:2px;padding:10px 13px;border:1px solid #b18aff30;border-radius:13px;
+  background:#9865ff12;color:#d7c6f8;font-size:11px;font-weight:600;
+}
+.credits-preview-button:hover{background:#9865ff22}
+.credits-empty-view{display:flex;flex:1;min-height:310px;align-items:center;justify-content:center;padding:30px 24px;text-align:center}
+.credits-empty-view[hidden]{display:none}
+.credits-empty-content{max-width:300px}
+.credits-empty-orb{
+  width:70px;height:70px;margin:0 auto 21px;border:1px solid #b18aff66;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#e6caff,#9865ff 38%,#24143f 76%);
+  box-shadow:0 0 25px #9865ff66,0 0 65px #7139d933;
+}
+.credits-empty-content h2{margin:0;color:#f6f1ff;font-size:21px;line-height:1.35}
+.credits-empty-content p{margin:9px 0 21px;color:#aaa1be;font-size:13px;line-height:1.6}
+.credits-empty-content .credits-preview-button{margin:0}
 @keyframes nebulaDrift{from{opacity:.65;transform:translate(-50%,-48%) scale(.92)}to{opacity:1;transform:translate(-50%,-52%) scale(1.08)}}
 @media(max-width:600px){
   header{height:59px;min-height:59px;padding:0 12px}
@@ -354,6 +422,7 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
   .logo{font-size:16px;letter-spacing:2px}
   .icon-btn{width:37px;height:37px}
   .credits{font-size:11px;padding:7px 9px}
+  .credits-trigger{min-height:36px;padding:7px 9px}
   main{padding-left:13px;padding-right:13px}
   .messages{padding-top:22px;padding-bottom:16px;gap:19px}
   .welcome{padding:16px 10px}
@@ -366,6 +435,11 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
   .plus-btn,.send-btn{width:38px;height:38px}
   #prompt{font-size:16px;max-height:116px}
   .disclaimer{font-size:9px;margin-top:8px}
+  .credits-overlay{align-items:flex-end;padding:0}
+  .credits-sheet{width:100%;max-height:92dvh;border-radius:23px 23px 0 0;border-bottom:0}
+  .credits-panel-top{padding:17px 17px 13px}
+  .credits-content{padding:14px 17px max(20px,env(safe-area-inset-bottom))}
+  .credits-empty-view{min-height:300px;padding:25px 20px max(25px,env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -382,7 +456,10 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
     <div class="logo">NOVA AI</div>
   </div>
   <div class="header-right">
-    <div class="credits"><svg class="ic ic-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg> <span id="creditCount">20</span></div>
+    <button class="credits-trigger" type="button" onclick="openCredits()" aria-label="Abrir Mis créditos">
+      <svg class="ic ic-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>
+      <span id="creditCount">20</span>
+    </button>
     <button class="icon-btn" onclick="showLogin()" aria-label="Cuenta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.2-2.3 3.2-3.5 5.5-3.5s4.300 1.2 5.500 3.500"/></svg></button>
     <button class="icon-btn" onclick="newChat()" aria-label="Nuevo chat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M17.6 3.4a2 2 0 0 1 2.9 2.9L12 14.8l-4 1 1-4z"/></svg></button>
   </div>
@@ -430,6 +507,101 @@ main{position:relative;max-width:900px;padding-left:clamp(14px,3vw,30px);padding
     <div class="disclaimer">NOVA AI puede cometer errores. Verifica la información importante.</div>
   </div>
 </main>
+</div>
+
+<div class="credits-overlay" id="creditsOverlay" onclick="creditsBackdrop(event)">
+  <div class="credits-sheet" role="dialog" aria-modal="true" aria-labelledby="creditsTitle">
+    <div class="credits-panel-top">
+      <div>
+        <p class="credits-eyebrow">Tu espacio NOVA</p>
+        <h2 class="credits-title" id="creditsTitle">Mis créditos</h2>
+      </div>
+      <button class="credits-close" type="button" onclick="closeCredits()" aria-label="Cerrar Mis créditos">
+        <svg class="ic ic-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <section class="credits-content" id="creditsBalanceView">
+      <div class="credits-balance">
+        <p class="credits-balance-label">Créditos disponibles</p>
+        <span class="credits-balance-number" id="creditsBalanceCount">20</span>
+        <span class="credits-balance-note">Tu balance actual</span>
+      </div>
+
+      <div class="credits-daily">
+        <div class="credits-daily-icon" aria-hidden="true">
+          <svg class="ic ic-small" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>
+        </div>
+        <div class="credits-daily-copy">
+          <span class="credits-daily-title">Créditos gratuitos diarios</span>
+          <span class="credits-daily-note">Se renuevan cada día</span>
+        </div>
+        <span class="credits-daily-state">DIARIOS</span>
+      </div>
+
+      <div class="credits-ad-card">
+        <div class="credits-ad-icon" aria-hidden="true">
+          <svg class="ic ic-small" viewBox="0 0 24 24"><path d="M5 4l15 8-15 8z"/></svg>
+        </div>
+        <div class="credits-ad-copy">
+          <div class="credits-ad-title-row">
+            <span class="credits-ad-title">Ver anuncio y ganar créditos</span>
+            <span class="credits-coming-soon">Próximamente</span>
+          </div>
+          <span class="credits-ad-note">Estamos preparando esta opción.</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="credits-section-heading">
+          <h3>Historial de consumo</h3>
+          <span class="credits-preview-label">Vista previa</span>
+        </div>
+        <div class="credits-history">
+          <div class="credits-history-row">
+            <span class="credits-history-icon" aria-hidden="true">
+              <svg class="ic ic-small" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>
+            </span>
+            <span class="credits-history-copy">
+              <span class="credits-history-title">Conversación con NOVA</span>
+              <span class="credits-history-kind">Ejemplo de actividad</span>
+            </span>
+            <span class="credits-history-amount">-1 crédito</span>
+          </div>
+          <div class="credits-history-row">
+            <span class="credits-history-icon" aria-hidden="true">
+              <svg class="ic ic-small" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg>
+            </span>
+            <span class="credits-history-copy">
+              <span class="credits-history-title">Análisis de imagen</span>
+              <span class="credits-history-kind">Ejemplo de actividad</span>
+            </span>
+            <span class="credits-history-amount">-2 créditos</span>
+          </div>
+          <div class="credits-history-row">
+            <span class="credits-history-icon" aria-hidden="true">
+              <svg class="ic ic-small" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>
+            </span>
+            <span class="credits-history-copy">
+              <span class="credits-history-title">Generación de imagen</span>
+              <span class="credits-history-kind">Ejemplo de actividad</span>
+            </span>
+            <span class="credits-history-amount">-3 créditos</span>
+          </div>
+        </div>
+        <p class="credits-preview-label">Datos de ejemplo; el historial aún no registra consumos.</p>
+      </div>
+
+      <button class="credits-preview-button" type="button" onclick="showCreditsEmpty()">Vista previa del estado sin créditos</button>
+    </section>
+    <section class="credits-empty-view" id="creditsEmptyView" aria-labelledby="creditsEmptyTitle" hidden>
+      <div class="credits-empty-content">
+        <div class="credits-empty-orb" aria-hidden="true"></div>
+        <h2 id="creditsEmptyTitle">Has agotado tus créditos. Vuelve mañana</h2>
+        <p>Los créditos gratuitos diarios estarán disponibles de nuevo en tu próximo ciclo.</p>
+        <button class="credits-preview-button" type="button" onclick="showCreditsBalance()">Volver a Mis créditos</button>
+      </div>
+    </section>
+  </div>
 </div>
 
 <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
@@ -490,6 +662,34 @@ function toggleMenu(){
 function closeMenu(){
   document.getElementById("sidebar").classList.remove("open");
   document.getElementById("overlay").classList.remove("show");
+}
+function updateCreditsDisplay(){
+  const count=String(credits);
+  document.getElementById("creditCount").textContent=count;
+  document.getElementById("creditsBalanceCount").textContent=count;
+}
+function openCredits(){
+  closeMenu();
+  updateCreditsDisplay();
+  document.getElementById("creditsBalanceView").hidden=false;
+  document.getElementById("creditsEmptyView").hidden=true;
+  document.getElementById("creditsOverlay").classList.add("show");
+}
+function closeCredits(){
+  document.getElementById("creditsOverlay").classList.remove("show");
+  document.getElementById("creditsBalanceView").hidden=false;
+  document.getElementById("creditsEmptyView").hidden=true;
+}
+function creditsBackdrop(event){
+  if(event.target.id==="creditsOverlay")closeCredits();
+}
+function showCreditsEmpty(){
+  document.getElementById("creditsBalanceView").hidden=true;
+  document.getElementById("creditsEmptyView").hidden=false;
+}
+function showCreditsBalance(){
+  document.getElementById("creditsEmptyView").hidden=true;
+  document.getElementById("creditsBalanceView").hidden=false;
 }
 function showToast(text){
   const toast=document.getElementById("toast");
@@ -1168,8 +1368,7 @@ async function searchAndShowImages(text){
   }catch(error){loading.remove();console.log("Búsqueda de imágenes:",error)}
 }
 function spend(){
-  if(credits>0)credits--;
-  document.getElementById("creditCount").textContent=credits;
+  updateCreditsDisplay();
 }
 
 /* GENERACIÓN DE IMÁGENES */
