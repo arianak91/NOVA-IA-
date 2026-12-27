@@ -32,21 +32,43 @@ function getGeminiError(payload, status) {
   return "Gemini no pudo completar la solicitud. Inténtalo de nuevo.";
 }
 
-function getGeminiErrorLog(payload, httpStatus, apiKey, messages) {
+function getGeminiErrorDetails(payload, httpStatus, apiKey, messages) {
   const error = payload?.error;
   let message = typeof error?.message === "string" ? error.message : "";
+  const errorStatus =
+    typeof error?.status === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.status)
+      ? error.status
+      : undefined;
 
   if (apiKey) message = message.split(apiKey).join("[REDACTED]");
   for (const item of messages) {
     if (item.content) message = message.split(item.content).join("[REDACTED]");
   }
+  message = message
+    .replace(
+      /\b(authorization|x-goog-api-key)\s*[:=]\s*(?:bearer\s+)?(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
+      "$1: [REDACTED]"
+    )
+    .replace(/\bBearer\s+[^\s,;'"`]+/gi, "Bearer [REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED]")
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, "[REDACTED]");
 
   return {
     httpStatus,
     errorCode: Number.isInteger(error?.code) ? error.code : undefined,
-    errorStatus: typeof error?.status === "string" ? error.status : undefined,
+    errorStatus,
     message: message.slice(0, 500) || undefined
   };
+}
+
+function getGeminiDiagnostic(payload, httpStatus, apiKey, messages, errorStatus = httpStatus) {
+  const details = getGeminiErrorDetails(payload, httpStatus, apiKey, messages);
+  const code = details.errorCode ?? "unavailable";
+  const status = details.errorStatus ? `; estado ${details.errorStatus}` : "";
+  const message = details.message || "Gemini no devolvió un mensaje de error.";
+
+  return `${getGeminiError(payload, errorStatus)} [diagnóstico Gemini: HTTP ${httpStatus}; código ${code}${status}]: ${message}`;
 }
 
 function extractText(packet) {
@@ -159,10 +181,17 @@ export async function onRequestPost({ request, env }) {
       }
       console.error(
         "NOVA Gemini API error:",
-        getGeminiErrorLog(payload, upstream.status, env.GEMINI_API_KEY, messages)
+        getGeminiErrorDetails(payload, upstream.status, env.GEMINI_API_KEY, messages)
       );
       return Response.json(
-        { error: getGeminiError(payload, upstream.status) },
+        {
+          error: getGeminiDiagnostic(
+            payload,
+            upstream.status,
+            env.GEMINI_API_KEY,
+            messages
+          )
+        },
         { status: 502 }
       );
     }
@@ -210,10 +239,16 @@ export async function onRequestPost({ request, env }) {
               const geminiStatus = Number.isInteger(packet.error.code)
                 ? packet.error.code
                 : 502;
-              streamError = getGeminiError({ error: packet.error }, geminiStatus);
+              streamError = getGeminiDiagnostic(
+                { error: packet.error },
+                upstream.status,
+                env.GEMINI_API_KEY,
+                messages,
+                geminiStatus
+              );
               console.error(
                 "NOVA Gemini stream API error:",
-                getGeminiErrorLog(
+                getGeminiErrorDetails(
                   { error: packet.error },
                   upstream.status,
                   env.GEMINI_API_KEY,
